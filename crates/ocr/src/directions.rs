@@ -84,20 +84,24 @@ pub(crate) fn directions(lines: &[RotatedRect]) -> Vec<f32> {
     found.into_iter().map(middle).map(|own| if own.abs() < LEVEL { 0.0 } else { own }).collect()
 }
 
-/// How much further than its box `at` says the text of a short line in `image` falls (degrees): the way its ink is gathered in
-/// the fewest rows and columns. A box around a few letters fits their outline rather than their strokes.
-fn gathered(image: &OcrImage, at: &RotatedRect) -> f32 {
-    /// The most the box is off, and the steps tried (degrees).
-    const MOST: i32 = 32;
-    const STEP: f32 = 0.25;
+/// How much further than its box `at` says the text of a line in `image` falls (degrees), `most` at most: the way its ink is
+/// gathered in rows and columns with the sharpest ends. A box around a few letters fits their outline rather than their strokes.
+fn gathered(image: &OcrImage, at: &RotatedRect, most: f32) -> f32 {
+    /// How many turns are tried either way.
+    const TURNS: i32 = 32;
+    let step_of_turn = most / TURNS as f32;
     let (w, h) = (at.width(), at.height());
     let step = (w * h / 60000.0).sqrt().max(1.0);
     let (columns, rows) = ((w / step) as usize, (h / step) as usize);
     let place = |i: usize| (((i % columns) as f32 + 0.5) * step - 0.5 * w, ((i / columns) as f32 + 0.5) * step - 0.5 * h);
+    // The mean of the four pixels around a place, by how near they are.
     let grey = |i: usize| {
         let (u, v) = place(i);
         let p = point(at, u, v);
-        image.gray(p.x as i64, p.y as i64).unwrap_or(255)
+        let (x, y) = ((p.x - 0.5).floor(), (p.y - 0.5).floor());
+        let (right, down) = (p.x - 0.5 - x, p.y - 0.5 - y);
+        let four = [(0, 0, (1.0 - right) * (1.0 - down)), (1, 0, right * (1.0 - down)), (0, 1, (1.0 - right) * down), (1, 1, right * down)];
+        four.iter().map(|(i, k, share)| share * f32::from(image.gray(x as i64 + i, y as i64 + k).unwrap_or(255))).sum::<f32>() as u8
     };
     let greys: Vec<u8> = (0..columns * rows).map(grey).collect();
     let mut sorted = greys.clone();
@@ -119,20 +123,38 @@ fn gathered(image: &OcrImage, at: &RotatedRect) -> f32 {
                     }
                 }
             }
-            sums.iter().map(|sum| sum * sum).sum::<f32>()
+            // Where strokes end they all end together.
+            sums.windows(2).map(|pair| (pair[1] - pair[0]).powi(2)).sum::<f32>()
         };
         [sharp(&|u, v| v * cos - u * sin), sharp(&|u, v| u * cos + v * sin)]
     };
     let [row, column] = gathered(0.0);
+    // A few letters may seem to lie another way by their shapes alone.
+    let least = if most < 2.0 { 1.0 } else { 1.02 };
     let better = |[a, b]: [f32; 2]| 0.5 * (a / row.max(1e-6) + b / column.max(1e-6));
-    let tried = (-MOST..=MOST).map(|k| STEP * k as f32).map(|degrees| (degrees, better(gathered(degrees))));
+    let tried = (-TURNS..=TURNS).map(|k| step_of_turn * k as f32).map(|degrees| (degrees, better(gathered(degrees))));
     let best = tried.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.abs().total_cmp(&a.0.abs())));
-    best.filter(|(degrees, sharp)| degrees.abs() < STEP * MOST as f32 && *sharp > 1.02).map_or(0.0, |(degrees, _)| degrees)
+    best.filter(|(degrees, sharp)| degrees.abs() < most && *sharp > least).map_or(0.0, |(degrees, _)| degrees)
 }
 
 /// Each of `lines` of `image` laid as those like it, and `None` in the place of a level one, which is right as it was found.
 pub(crate) fn settled(image: &OcrImage, lines: &[RotatedRect]) -> Vec<Option<RotatedRect>> {
-    let known = directions(lines);
+    // Measured by the longest that lie so.
+    let measured = |known: f32| {
+        let mut alike: Vec<&RotatedRect> = lines.iter().filter(|l| l.width() >= LONG * l.height() && off(falls(l), known) < 1.5).collect();
+        // Many together are surer than the ink of a few.
+        if alike.iter().map(|line| line.width() / line.height()).sum::<f32>() > 5.0 * LONG {
+            return known;
+        }
+        alike.sort_by(|a, b| b.width().total_cmp(&a.width()));
+        let turns = alike.iter().take(3).map(|line| {
+            let at = laid(line, known + ((falls(line) - known) / 90.0).round() * 90.0);
+            (line.width(), gathered(image, &at, (line.height() / line.width()).atan().to_degrees().clamp(1.0, 8.0)))
+        });
+        let (long, turn) = turns.fold((0.0, 0.0), |(long, sum), (width, turn)| (long + width, sum + width * turn));
+        known + if long > 0.0 { turn / long } else { 0.0 }
+    };
+    let known: Vec<f32> = directions(lines).into_iter().map(|known| if known == 0.0 { 0.0 } else { measured(known) }).collect();
     let first = known.first().copied();
     let settle = |line: &RotatedRect| {
         let (w, h, own) = (line.width(), line.height(), falls(line));
@@ -144,7 +166,7 @@ pub(crate) fn settled(image: &OcrImage, lines: &[RotatedRect]) -> Vec<Option<Rot
         let level = if first == Some(0.0) { (0.5 * h / w).atan().to_degrees().max(LEVEL) } else { sure.max(LEVEL) };
         let level = (rest.abs() <= level).then_some(0.0);
         let known = level.filter(|_| first == Some(0.0)).or_else(|| known.iter().copied().find(|k| off(rest, *k) <= sure)).or(level);
-        let to = known.unwrap_or_else(|| if w < 2.0 * LONG * h { rest + gathered(image, line) } else { rest });
+        let to = known.unwrap_or_else(|| rest + gathered(image, line, 8.0));
         // The nearest of the same direction a quarter turn on.
         let turned = to + ((own - to) / 90.0).round() * 90.0;
         let turned = if w < 1.5 * h && first.is_some_and(|k| k != 0.0) { to } else { turned };

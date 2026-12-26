@@ -3,22 +3,87 @@
 //!
 //! An ink is a colour, and of one colour light print is apart from dark. What an ink hides of another is filled in from around it.
 
-use rten_imageproc::{PointF, RotatedRect};
+use rten_imageproc::{PointF, RotatedRect, Vec2};
 
 use crate::OcrImage;
 
-/// The inks of a page that cross one another, those that don't on one sheet.
+/// The inks of a page that cross one another, those that don't on one sheet. The first sheet has the darkest, as text mostly is.
 pub(crate) struct Layers {
-    /// The page with the ink of each sheet alone, as strong as black on white. The first has the darkest ink, as text mostly is.
-    pub(crate) images: Vec<OcrImage>,
-    /// Whether the ink of each is light print, such as a watermark.
+    /// Whether the ink of each sheet is light print, such as a watermark.
     pub(crate) light: Vec<bool>,
     /// Of each pixel, which sheet its ink is on, or [`NONE`].
     pub(crate) whose: Vec<u8>,
     pub(crate) width: usize,
+    /// Text is printed on panels or pictures, too, which are on no sheet.
+    pub(crate) panels: bool,
+    inks: Vec<Ink>,
+    /// Which of `inks` each sheet has.
+    sheets: Vec<Vec<usize>>,
+    /// Of each pixel, which of `inks` its ink is, and how much there is of it.
+    print: Vec<(u8, u8)>,
 }
 
 impl Layers {
+    /// The page with the ink of sheet `own` alone, as strong as black on white.
+    pub(crate) fn image(&self, own: usize) -> Option<OcrImage> {
+        let sheet = self.sheets.get(own)?;
+        let grey = self.alone(sheet);
+        let rgba = grey.iter().flat_map(|v| [255 - v, 255 - v, 255 - v, 255]).collect();
+        OcrImage::new(self.width as u32, (self.whose.len() / self.width) as u32, rgba).ok()
+    }
+
+    /// How much ink each pixel of the page has with the inks of `sheet` alone.
+    fn alone(&self, sheet: &[usize]) -> Vec<u8> {
+        // How much stronger each ink is made, none for one that isn't on the sheet, and whether it hides what is.
+        let strength: Vec<f32> = (0..=255).map(|v| if sheet.contains(&v) { 220.0 / self.inks[v].level.max(1.0) } else { 0.0 }).collect();
+        let hides =
+            |v: usize| !sheet.contains(&v) && self.inks.get(v).is_some_and(|ink| sheet.first().is_some_and(|own| ink.hides(&self.inks[*own])));
+        let hides: Vec<bool> = (0..=255).map(hides).collect();
+        let mut grey: Vec<u8> = self.print.iter().map(|(ink, much)| (f32::from(*much) * strength[usize::from(*ink)]).min(255.0) as u8).collect();
+        let hidden: Vec<bool> = self.print.iter().map(|(ink, _)| hides[usize::from(*ink)]).collect();
+        fill(&mut grey, &hidden, self.width);
+        grey
+    }
+
+    /// Where the ink of the sheets `own` is: the box around it that falls by `falls` degrees, with room for a line to be seen as
+    /// one also from further away.
+    pub(crate) fn around(&self, own: std::ops::Range<usize>, falls: f32) -> Option<RotatedRect> {
+        const ROOM: f32 = 64.0;
+        let (sin, cos) = falls.to_radians().sin_cos();
+        let mut b = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+        for (y, row) in self.whose.chunks_exact(self.width).enumerate() {
+            let on = |v: &u8| own.contains(&usize::from(*v));
+            // Of a row the ends say all.
+            for x in [row.iter().position(on), row.iter().rposition(on)].into_iter().flatten() {
+                let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+                let (u, v) = (x * cos + y * sin, y * cos - x * sin);
+                b = [b[0].min(u), b[1].min(v), b[2].max(u), b[3].max(v)];
+            }
+        }
+        let (u, v) = (0.5 * (b[0] + b[2]), 0.5 * (b[1] + b[3]));
+        let centre = PointF::from_yx(u * sin + v * cos, u * cos - v * sin);
+        (b[0] < b[2]).then(|| RotatedRect::new(centre, Vec2::from_yx(-cos, sin), b[2] - b[0] + 2.0 * ROOM, b[3] - b[1] + 2.0 * ROOM))
+    }
+
+    /// Whether the strokes of sheet `own` stand askew, as those of slanted letters do: few of their edges go straight up.
+    pub(crate) fn leans(&self, own: usize) -> bool {
+        /// So many rows further down an edge is looked for again, and so far aside.
+        const DOWN: usize = 6;
+        const ASIDE: usize = 6;
+        let w = self.width;
+        let edge = |i: usize| usize::from(self.whose[i]) == own && usize::from(self.whose[i - 1]) != own;
+        let (mut straight, mut all) = (0u32, 0u32);
+        for start in (0..self.whose.len().saturating_sub(DOWN * w)).step_by(w * 2) {
+            for x in (ASIDE + 1..w - ASIDE).filter(|x| edge(start + x)) {
+                let below = start + DOWN * w + x;
+                let Some(off) = (0..=ASIDE).find(|d| edge(below - d) || edge(below + d)) else { continue };
+                all += 1;
+                straight += u32::from(off < 2);
+            }
+        }
+        all >= 40 && 20 * straight < 11 * all
+    }
+
     /// The pixels in `at`.
     pub(crate) fn pixels(&self, at: &RotatedRect) -> impl Iterator<Item = usize> + use<> {
         let (w, h) = (self.width, self.whose.len() / self.width);
@@ -141,27 +206,29 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
     });
     let mut sheets: Vec<Vec<usize>> = Vec::new();
     for own in order {
-        let free = |sheet: &&mut Vec<usize>| sheet.iter().all(|other| touching[own][*other] < TOUCHES && inks[own].light == inks[*other].light);
-        match sheets.iter_mut().find(free) {
+        // Light print that touches another all over is the same print, in a colour that isn't even.
+        let one = |other: usize| inks[own].light && 8 * touching[own][other] > touching[own][own].min(touching[other][other]);
+        let free = |other: &usize| inks[own].light == inks[*other].light && (touching[own][*other] < TOUCHES || one(*other));
+        match sheets.iter_mut().find(|sheet| sheet.iter().all(free)) {
             Some(sheet) => sheet.push(own),
             None => sheets.push(vec![own]),
         }
     }
-    let sheet_of = |ink: u8| sheets.iter().position(|sheet| sheet.contains(&(ink as usize))).map_or(NONE, |at| at as u8);
-    let sheet_of: Vec<u8> = (0..=u8::MAX).map(sheet_of).collect();
-    let solid = solid(&whose.iter().map(|v| sheet_of[*v as usize]).collect::<Vec<_>>(), w, sheets.len());
+    let on_sheets = |sheets: &[Vec<usize>]| -> Vec<u8> {
+        let sheet_of = |ink: u8| sheets.iter().position(|sheet| sheet.contains(&usize::from(ink))).map_or(NONE, |at| at as u8);
+        let sheet_of: Vec<u8> = (0..=u8::MAX).map(sheet_of).collect();
+        whose.iter().map(|ink| sheet_of[usize::from(*ink)]).collect()
+    };
+    let all = sheets.len();
     // What text is printed on, a panel or a picture, is no print that crosses it.
-    let kept: Vec<Vec<usize>> = sheets.into_iter().zip(solid).filter(|(_, solid)| !solid).map(|(sheet, _)| sheet).collect();
-    let sheets = kept;
+    let solid = solid(&on_sheets(&sheets), w, all);
+    let sheets: Vec<Vec<usize>> = sheets.into_iter().zip(solid).filter(|(_, solid)| !solid).map(|(sheet, _)| sheet).collect();
     if sheets.len() < 2 || inks[sheets[0][0]].light {
         return None;
     }
-    let images = sheets.iter().map(|sheet| alone(&much, &whose, &inks, sheet, image)).collect::<Option<Vec<_>>>()?;
-    let sheet_of = |ink: u8| sheets.iter().position(|sheet| sheet.contains(&(ink as usize))).map_or(NONE, |at| at as u8);
-    let sheet_of: Vec<u8> = (0..=u8::MAX).map(sheet_of).collect();
-    whose.iter_mut().for_each(|v| *v = sheet_of[*v as usize]);
     let light = sheets.iter().map(|sheet| sheet.iter().all(|i| inks[*i].light)).collect();
-    Some(Layers { images, light, whose, width: w })
+    let print = whose.iter().zip(&much).map(|(ink, (_, much))| (*ink, *much)).collect();
+    Some(Layers { light, whose: on_sheets(&sheets), width: w, panels: sheets.len() < all, inks, sheets, print })
 }
 
 /// How dark each pixel of `image` is against the paper around it.
@@ -570,12 +637,15 @@ fn solid(sheet: &[u8], w: usize, sheets: usize) -> Vec<bool> {
     all.iter().zip(&areas).map(|(all, areas)| 5 * areas > 2 * all).collect()
 }
 
-/// In how many places the middle of one ink's print is beside another's.
+/// In how many places the middle of one ink's print is beside another's; beside itself, how many places it has.
 fn touching(whose: &[u8], core: &[u32], w: usize, inks: usize) -> Vec<Vec<u32>> {
     const REACH: usize = 4;
     let mut out = vec![vec![0; inks]; inks];
     for i in core.iter().map(|i| *i as usize) {
         let own = whose[i] as usize;
+        if own < inks {
+            out[own][own] += 1;
+        }
         let beside = [i.checked_sub(REACH), Some(i + REACH), i.checked_sub(REACH * w), Some(i + REACH * w)];
         for other in beside.into_iter().flatten().filter_map(|k| whose.get(k)).map(|v| *v as usize).filter(|v| *v != own) {
             if own < inks && other < inks {
@@ -600,21 +670,6 @@ fn tangled(whose: &[u8], core: &[u32], pieces: &Pieces, inks: usize) -> bool {
         (all - most).min(200)
     };
     counts.iter().map(both).sum::<u32>() >= 60
-}
-
-/// The page with the inks of `sheet` alone, black on white.
-fn alone(much: &[(u8, u8)], whose: &[u8], inks: &[Ink], sheet: &[usize], image: &OcrImage) -> Option<OcrImage> {
-    let w = image.width() as usize;
-    // How much stronger each ink is made, none for one that isn't on the sheet, and whether it hides what is.
-    let strength: Vec<f32> = (0..=255).map(|v| if sheet.contains(&v) { 220.0 / inks[v].level.max(1.0) } else { 0.0 }).collect();
-    let hides = |v: usize| !sheet.contains(&v) && inks.get(v).is_some_and(|ink| sheet.first().is_some_and(|own| ink.hides(&inks[*own])));
-    let hides: Vec<bool> = (0..=255).map(hides).collect();
-    let mut print: Vec<u8> =
-        much.iter().zip(whose).map(|((_, much), whose)| (f32::from(*much) * strength[*whose as usize]).min(255.0) as u8).collect();
-    let hidden: Vec<bool> = whose.iter().map(|v| hides[*v as usize]).collect();
-    fill(&mut print, &hidden, w);
-    let rgba = print.iter().flat_map(|v| [255 - v, 255 - v, 255 - v, 255]).collect();
-    OcrImage::new(image.width(), image.height(), rgba).ok()
 }
 
 /// Give the `hidden` pixels what those around them have on average.
@@ -672,14 +727,16 @@ mod tests {
             let mut page = text();
             page.set("—————", [120.0, 280.0], -30.0, 120.0, colour, 1.0);
             let inks = layers(&page.image()).unwrap_or_else(|| panic!("{colour:?}: no layers"));
-            assert_eq!((inks.images.len(), &inks.light[..]), (2, &[false, light][..]), "{colour:?}");
+            assert_eq!(inks.light, [false, light], "{colour:?}");
             let alone = text().image();
-            let [rows, bar] = [&inks.images[0], &inks.images[1]];
-            let (own, wanted) = (ink(rows, [60, 40], [420, 230]), ink(&alone, [60, 40], [420, 230]));
-            assert!((own - wanted).abs() < 0.15 * wanted, "{colour:?}: the text's ink {own:.1}, alone {wanted:.1}");
+            let [rows, bar] = [0, 1].map(|own| inks.image(own).unwrap());
+            assert!(inks.leans(1) && !inks.leans(0), "{colour:?}");
+            let (own, wanted) = (ink(&rows, [60, 40], [420, 230]), ink(&alone, [60, 40], [420, 230]));
+            // The faintest edges are left out.
+            assert!((own - wanted).abs() < 0.25 * wanted, "{colour:?}: the text's ink {own:.1}, alone {wanted:.1}");
             // To the right of the rows there is only the bar.
-            assert!(ink(rows, [480, 0], [690, 40]) < 1.0 && ink(bar, [60, 40], [110, 120]) < 1.0, "{colour:?}");
-            assert!(ink(bar, [60, 0], [690, 300]) > 5.0, "{colour:?}");
+            assert!(ink(&rows, [480, 0], [690, 40]) < 1.0 && ink(&bar, [60, 40], [110, 120]) < 1.0, "{colour:?}");
+            assert!(ink(&bar, [60, 0], [690, 300]) > 5.0, "{colour:?}");
         }
     }
 

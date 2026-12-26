@@ -6,7 +6,10 @@
 //! grown back to whole lines. Each line is cut out upright, scaled to the recogniser's height and
 //! read as a row of steps, a character (or none) at each ("CTC").
 
+use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rten_imageproc::{PointF, RetrievalMode, RotatedRect, Vec2, convex_hull, find_contours};
 use rten_tensor::prelude::*;
@@ -142,18 +145,16 @@ impl PpOcr {
         self.classes.iter().flatten().copied()
     }
 
-    /// The lines of text on `image`, unordered: their boxes, as they lie. With `falls`, the page is looked at turned back by so
-    /// many degrees, so that lines that fall by as much are level; at `scale` at most of its size.
-    fn detect(&self, image: &OcrImage, falls: f32, scale: f64) -> Result<Vec<RotatedRect>, OcrError> {
+    /// The lines of text on `image`, unordered: their boxes, as they lie. With a `view`, only those in it, which it has turned so
+    /// that lines that fall as it does are level; beyond the page it is white. At `scale` at most of its size.
+    fn detect(&self, image: &OcrImage, part: Option<&RotatedRect>, scale: f64) -> Result<Vec<RotatedRect>, OcrError> {
         let (w, h) = (image.width() as usize, image.height() as usize);
         let whole = RotatedRect::new(PointF::from_yx(h as f32 / 2.0, w as f32 / 2.0), Vec2::from_yx(-1.0, 0.0), w as f32, h as f32);
-        let (sin, cos) = falls.to_radians().sin_cos();
-        let (wide, high) = (whole.width() * cos.abs() + whole.height() * sin.abs(), whole.width() * sin.abs() + whole.height() * cos.abs());
-        let view = if falls == 0.0 { whole } else { RotatedRect::new(whole.center(), Vec2::from_yx(-cos, sin), wide, high) };
+        let view = part.copied().unwrap_or(whole);
         let shrink = (DETECT_PIXELS / (f64::from(view.width()) * f64::from(view.height()))).sqrt().min(scale);
         let side = |v: f32| ((f64::from(v) * shrink / STRIDE as f64).round() as usize).max(1) * STRIDE;
         let (dw, dh) = (side(view.width()), side(view.height()));
-        let input = sample(image, &view, (dw, dh), dw, &DETECTOR, falls != 0.0);
+        let input = sample(image, &view, (dw, dh), dw, &DETECTOR, part.is_some());
         let map = run(&self.detection, input)?;
         let &[_, _, mh, mw] = map.shape() else { return Err(OcrError::Recognize("unexpected detector output".into())) };
         let map = map.into_shape([mh, mw]);
@@ -169,7 +170,7 @@ impl PpOcr {
             let (a, b) = (rect.width() + 1.0, rect.height() + 1.0);
             let grow = 2.0 * GROW * a * b / (2.0 * (a + b));
             let at = on_page(&rect, a + grow, b + grow, sx, sy);
-            found.push(if falls == 0.0 { at } else { turned_back(&at, &view) });
+            found.push(if part.is_some() { turned_back(&at, &view) } else { at });
             if found.len() == MAX_LINES {
                 break;
             }
@@ -247,20 +248,48 @@ impl PpOcr {
 
     /// The text on `image`, line by line in reading order.
     pub fn recognize(&self, image: &OcrImage) -> Result<Vec<Line>, OcrError> {
-        let found = whole_rows(self.detect(image, 0.0, 1.0)?.iter().map(upright).collect());
+        let found = Found { ocr: self, image, lines: OnceCell::new() };
         match self.recognize_inks(image, &found)? {
             Some(lines) => Ok(lines),
-            None => self.as_it_is(image, &found),
+            // The page as it is.
+            None => Ok(arranged(self.as_the_page_lies(image, self.lines(image, found.lines()?)?.into_iter().flatten().collect())?)),
         }
     }
 
-    /// The text of the lines `found` on the page as it is.
-    fn as_it_is(&self, image: &OcrImage, found: &[RotatedRect]) -> Result<Vec<Line>, OcrError> {
-        let (mut lines, mut ends) = (Vec::new(), Ends::default());
-        for (at, own) in found.iter().zip(directions::settled(image, found)) {
-            lines.extend(self.line(image, at, own, &mut ends)?);
+    /// Read the lines found in `boxes`, each in its place.
+    fn lines(&self, image: &OcrImage, boxes: &[RotatedRect]) -> Result<Vec<Option<ReadLine>>, OcrError> {
+        self.lines_with(image, boxes, |_, line| Ok(line))
+    }
+
+    /// [`PpOcr::lines`], and what `then` makes of each, given its box and the way it lies, on the same thread.
+    fn lines_with(
+        &self,
+        image: &OcrImage,
+        boxes: &[RotatedRect],
+        then: impl Fn((&RotatedRect, Option<RotatedRect>), Option<ReadLine>) -> Result<Option<ReadLine>, OcrError> + Sync,
+    ) -> Result<Vec<Option<ReadLine>>, OcrError> {
+        let laid: Vec<(RotatedRect, Option<RotatedRect>)> = boxes.iter().copied().zip(directions::settled(image, boxes)).collect();
+        // Which way the first few lines lie that run up or down the page helps with the others.
+        let steep = |laid: &Option<RotatedRect>| laid.as_ref().is_some_and(|at| directions::falls(at).abs() > 45.0);
+        let few: Vec<usize> = (0..laid.len()).filter(|i| steep(&laid[*i].1)).take(3).collect();
+        let read = |i: &usize, ends: &mut Ends| {
+            let (at, laid) = &laid[*i];
+            then((at, *laid), self.line(image, at, *laid, ends)?)
+        };
+        let first = on_all(&few, |i| {
+            let mut ends = Ends::default();
+            read(i, &mut ends).map(|line| (*i, line, ends.seen))
+        });
+        let first = first.into_iter().collect::<Result<Vec<_>, _>>()?;
+        let ends = Ends { seen: first.iter().flat_map(|(_, _, seen)| seen.iter().copied()).collect() };
+        let others: Vec<usize> = (0..laid.len()).filter(|i| !few.contains(i)).collect();
+        let rest = on_all(&others, |i| read(i, &mut Ends { seen: ends.seen.clone() }).map(|line| (*i, line)));
+        let mut out: Vec<Option<ReadLine>> = Vec::new();
+        out.resize_with(laid.len(), || None);
+        for (i, line) in first.into_iter().map(|(i, line, _)| Ok((i, line))).chain(rest).collect::<Result<Vec<_>, OcrError>>()? {
+            out[i] = line;
         }
-        Ok(arranged(self.as_the_page_lies(image, lines)?))
+        Ok(out)
     }
 
     /// Read the line found in `at`, which lies as `laid` says when it isn't level. `None` when it says nothing.
@@ -402,6 +431,23 @@ impl ReadLine {
     }
 }
 
+/// The lines found on a page as it is, looked for when they are first asked for.
+struct Found<'a> {
+    ocr: &'a PpOcr,
+    image: &'a OcrImage,
+    lines: OnceCell<Vec<RotatedRect>>,
+}
+
+impl Found<'_> {
+    fn lines(&self) -> Result<&[RotatedRect], OcrError> {
+        if let Some(lines) = self.lines.get() {
+            return Ok(lines);
+        }
+        let lines = whole_rows(self.ocr.detect(self.image, None, 1.0)?.iter().map(upright).collect());
+        Ok(self.lines.get_or_init(|| lines))
+    }
+}
+
 /// How sure the characters of a line have to be on average (0–100) to say which way it lies: at least, and to leave no doubt.
 /// One of fewer characters than [`SHORT`] doesn't tell.
 const UNSURE: f32 = 70.0;
@@ -446,9 +492,43 @@ fn classes(settings: &str) -> Vec<Option<char>> {
     std::iter::once(None).chain(listed.map(char)).chain([Some(' ')]).collect()
 }
 
+thread_local! {
+    /// Where the models run for this thread, when it is one of several that each run them by themselves.
+    static ALONE: RefCell<Option<Arc<rten::ThreadPool>>> = const { RefCell::new(None) };
+}
+
+/// Do `work` for each of `items`, on several threads. A line keeps one processor busy, where a page keeps them all.
+fn on_all<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    // As many as the models run on: half of the processors, or on a computer with fast and slow ones about the fast ones.
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(2)).min(items.len()).min(12);
+    if threads < 2 {
+        return items.iter().map(work).collect();
+    }
+    let (next, done) = (AtomicUsize::new(0), Mutex::new(Vec::with_capacity(items.len())));
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                ALONE.set(Some(Arc::new(rten::ThreadPool::with_num_threads(1))));
+                while let Some((i, item)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, items.get(i)?))) {
+                    let result = work(item);
+                    done.lock().unwrap_or_else(PoisonError::into_inner).push((i, result));
+                }
+            });
+        }
+    });
+    let mut done = done.into_inner().unwrap_or_else(PoisonError::into_inner);
+    done.sort_unstable_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
 fn run(model: &rten::Model, input: NdTensor<f32, 4>) -> Result<Tensor<f32>, OcrError> {
     let failed = |e: &dyn std::fmt::Display| OcrError::Recognize(e.to_string());
-    let out = model.run_one(input.into(), None).map_err(|e| failed(&e))?;
+    let alone = ALONE.with_borrow(Clone::clone).map(|pool| {
+        let mut options = rten::RunOptions::default();
+        options.thread_pool = Some(pool);
+        options
+    });
+    let out = model.run_one(input.into(), alone).map_err(|e| failed(&e))?;
     out.try_into().map_err(|e| failed(&e))
 }
 
