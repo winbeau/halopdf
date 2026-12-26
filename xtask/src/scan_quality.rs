@@ -16,6 +16,7 @@
 
 mod print;
 mod sheet;
+mod typed;
 mod watermark;
 
 use std::collections::HashMap;
