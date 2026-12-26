@@ -11,6 +11,7 @@
 //! (`--select "a word" --press Bold`), as often and in
 //! the order they are given. In the same order, `--drag <x>,<y>,<x>,<y>` drags from one place of the first page to another,
 //! `--type <text>` types, `--key left` presses an arrow key or `enter`, `escape` or `tab` (`done` leaves the text with ⌘Enter), `--then <command>` runs a command,
+//! `--rest <x>,<y>` rests the pointer on a place of the first page,
 //! `--fill <name>=<text>` types over what a box of the dialog in front has, `--choose <name>=<option>` picks from a list of
 //! it, `--check <name>` presses a check box of it, `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
 //! puts a family among the recent ones. `--pull <x>,<y>,<x>,<y>` drags from one place of the window to another first. `--width N` downscales the image to N pixels wide (README screenshots). Any other
@@ -183,7 +184,7 @@ fn main() -> Result<(), String> {
             Some("open") => open = args.next(),
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
-            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check")) => {
+            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check" | "rest")) => {
                 steps.push((step.to_owned(), args.next().unwrap_or_default()))
             }
             Some("font") => fonts.push(args.next().unwrap_or_default()),
@@ -297,6 +298,11 @@ fn main() -> Result<(), String> {
     for (step, what) in &steps {
         if step == "drag" || step == "pull" {
             drag(&mut harness, step, what)?;
+        } else if step == "rest" {
+            let (x, y) = what.split_once(',').ok_or("--rest x,y")?;
+            let at = egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?);
+            let at = page_place(&harness, at).ok_or("--rest: no page")?;
+            harness.hover_at(at);
         } else if step == "type" {
             harness.event(egui::Event::Text(what.clone()));
         } else if step == "key" {

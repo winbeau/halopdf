@@ -104,6 +104,18 @@ fn outlines(h: &App) -> Vec<f32> {
     out
 }
 
+/// The file `bytes` with Edit text on and all of its page in view.
+fn whole_page(bytes: Vec<u8>) -> App {
+    let mut h = harness_of(bytes);
+    let ctx = h.ctx.clone();
+    h.state_mut().set_option(&ctx, "zoom", "200").unwrap();
+    h.run_steps(5);
+    let view = &h.state().views[0];
+    let (area, page) = (view.viewport_rect(), view.page_screen_rect(0).unwrap());
+    assert!(area.shrink(12.0).contains_rect(page), "a press at the edge of the area is for what lies there: {page:?} in {area:?}");
+    h
+}
+
 fn typed(h: &mut App, text: &str) {
     h.event(egui::Event::Text(text.into()));
     h.run_steps(4);
@@ -143,12 +155,11 @@ fn slanted_text_is_clicked_typed_in_and_undone() {
 fn slanted_text_is_selected_with_the_pointer_and_the_keys() {
     for (degrees, rotate) in ANGLES.iter().flat_map(|angle| [(*angle, 0), (*angle, 90)]) {
         let case = format!("{degrees} degrees, page turned {rotate}");
-        let mut h = harness_of(slanted(degrees, rotate));
+        let mut h = whole_page(slanted(degrees, rotate));
         let ([from, to], before) = ([6, 9].map(|n| letter(&h, "slant", n).0), blocks(&h));
         drag(&mut h, from, to);
         assert_eq!(selected(&h), "the", "{case}: a drag over closed text");
         let [from, to] = [15, 10].map(|n| letter(&h, "slant", n).0);
-        eprintln!("DBG {case}: from {from:?} view {:?} page {:?}", h.state().views[0].viewport_rect(), h.state().views[0].page_screen_rect(0));
         drag(&mut h, from, to);
         assert_eq!(selected(&h), "slant", "{case}: and back, in open text");
         assert_eq!((blocks(&h), depth(&h)), (before, 0), "{case}: nothing moved");
@@ -161,7 +172,7 @@ fn slanted_text_is_selected_with_the_pointer_and_the_keys() {
         }
         assert_eq!(selected(&h), "he", "{case}");
         key(&mut h, Modifiers { alt: true, shift: true, ..Modifiers::NONE }, Key::ArrowRight);
-        assert!(selected(&h).trim_end().ends_with("slant") || selected(&h).trim_end() == "he", "{case}: {:?}", selected(&h));
+        assert_eq!(selected(&h), "he slant", "{case}: on by a word");
         // What is typed goes in the place of what is selected, and keeps to the letters.
         clicks(&mut h, a, 2);
         typed(&mut h, "a");
@@ -172,7 +183,7 @@ fn slanted_text_is_selected_with_the_pointer_and_the_keys() {
 /// A press in the upright box round slanted text, but beside the text itself, isn't for it.
 #[test]
 fn a_press_beside_slanted_text_is_not_for_it() {
-    let mut h = harness_of(slanted(-35.0, 0));
+    let mut h = whole_page(slanted(-35.0, 0));
     let (from, _) = letter(&h, "slant", 0);
     let (to, _) = letter(&h, "slant", 15);
     let corner = Pos2::new(from.x.max(to.x) - 8.0, from.y.min(to.y) + 8.0);
@@ -194,7 +205,7 @@ fn a_watermark_leaves_the_words_under_it_to_be_clicked() {
     for [first, then] in [[true, false], [false, true]] {
         let mark = along(35.0, [40.0, 50.0], 28.0, "WATERMARK");
         let drawn = [first.then(|| mark.clone()), Some(words.clone()), then.then_some(mark)].into_iter().flatten().collect::<String>();
-        let mut h = harness_of(page(&drawn, 0));
+        let mut h = whole_page(page(&drawn, 0));
         assert!(blocks(&h).iter().any(|b| b.editor_text == "WATERMARK"), "{:?}", blocks(&h));
         // Every letter of the words, also those in the watermark's frame.
         for (word, n) in [("lies", 2), ("lies", 9), ("lies", 14), ("lies", 20), ("below", 4), ("below", 11), ("below", 17)] {
@@ -218,7 +229,7 @@ fn a_watermark_leaves_the_words_under_it_to_be_clicked() {
 #[test]
 fn slanted_text_is_moved_by_its_frame_and_rewrapped_by_its_side() {
     for degrees in ANGLES {
-        let mut h = harness_of(slanted(degrees, 0));
+        let mut h = whole_page(slanted(degrees, 0));
         let scale = h.state().views[0].page_screen_rect(0).unwrap().width() / 240.0;
         let ((at, way), was) = (letter(&h, "slant", 5), with(&h, "slant").1.frame);
         // Above its letters, as they stand.
@@ -229,7 +240,7 @@ fn slanted_text_is_moved_by_its_frame_and_rewrapped_by_its_side() {
         assert!((0..2).all(|i| (now.origin[i] - was.origin[i] - by[i]).abs() < 0.1), "{degrees}: {was:?} went to {now:?}");
         assert_eq!((open(&h), now.along), (None, was.along), "{degrees}");
 
-        let mut h = harness_of(slanted(degrees, 0));
+        let mut h = whole_page(slanted(degrees, 0));
         let (end, way) = letter(&h, "slant", 15);
         let side = end + way * 4.0;
         drag(&mut h, side, side - way * (30.0 * scale));
