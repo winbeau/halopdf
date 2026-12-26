@@ -11,13 +11,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
+use halopdf_engine::find_replace::{Replace, Which};
 use halopdf_engine::ocr::OcrSettings;
 use halopdf_engine::{DocId, Edit, Session, TextBlock, Tilted};
 
-use super::print::{Page, Type};
-use super::sheet::{Kind, Letter, Paper, Row, Shape, Sheet, Way};
+use super::closely::{Closely, Scene, Views};
+use super::print::Page;
+use super::samples::cases;
+use super::sheet::{Kind, Letter, Row, Sheet, Way};
 use super::typed::{Mark, Press};
-use super::{Bench, Face, Fonts, Recognized, SLACK, SONGTI, TIMES, by_colour, grey, open, pdf, same_size, shown};
+use super::{Bench, Recognized, SLACK, by_colour, grey, open, pdf, same_size, shown};
 
 /// What a sample has to come up to: of the level rows and of the turned ones, how many are found, how many characters are
 /// read, how many clicks mean the row they are on; and the error of each change, 1 where it can't be made.
@@ -49,21 +52,22 @@ const KNOWN: &[(&str, Known)] = &[
     ("several directions", Known { level: [2, 22, 22], turned: [3, 35, 35], errors: &[0.050, 0.935, 1.352, 0.881, 1.000, 1.000] }),
     ("seal", Known { level: [4, 44, 44], turned: [0, 0, 0], errors: &[0.038, 1.937, 1.068, 0.114] }),
     ("typed, marks as text", Known { level: [8, 288, 288], turned: [10, 65, 32], errors: &[0.0, 0.0, 0.0, 0.0, 0.0] }),
+    ("typed, marks beneath", Known { level: [8, 288, 288], turned: [10, 65, 32], errors: &[0.0; 6] }),
     ("typed, marks in a form", Known { level: [8, 288, 288], turned: [10, 65, 32], errors: &[0.0, 0.0, 0.0, 0.0, 0.0] }),
     ("typed, marks a picture", Known { level: [8, 288, 288], turned: [0; 3], errors: &[0.0, 0.0, 0.0, 0.0] }),
 ];
 
 /// A word changed for another: the row it is in, of the sheet's.
 #[derive(Clone, Copy)]
-struct Change(usize, &'static str, &'static str);
+pub(super) struct Change(pub usize, pub &'static str, pub &'static str);
 
-struct Case {
-    name: &'static str,
-    ppi: f64,
-    sheet: Sheet,
-    changes: Vec<Change>,
+pub(super) struct Case {
+    pub name: &'static str,
+    pub ppi: f64,
+    pub sheet: Sheet,
+    pub changes: Vec<Change>,
     /// The sheet is the page of a PDF whose words are text, not a scan.
-    typed: Option<(Press, Mark)>,
+    pub typed: Option<(Press, Mark)>,
 }
 
 impl Case {
@@ -293,11 +297,37 @@ fn tallies(rows: &[Truth], measured: &[Tally]) -> [Tally; 3] {
     out
 }
 
+/// How many of the paragraphs that are no row lie on one all the same, as a part of it or a second time, and how many where the
+/// sheet has no text. Those on what is left of a watermark at the edge of the page, or on a seal's ring, are neither.
+fn surplus(sheet: &Sheet, read: &Read, rows: &[Truth], letters: &[Vec<Letter>]) -> Result<(usize, usize)> {
+    let mut cut_off = Vec::new();
+    for (row, whole) in sheet.rows.iter().zip(letters) {
+        let on_page = |l: &Letter| l.middle()[0] > 0.0 && l.middle()[1] > 0.0;
+        if row.falls().is_none() || rows.iter().all(|r| r.letters.first().map(|l| l.corners) != whole.first().map(|l| l.corners)) {
+            cut_off.extend(sheet.placed(row)?.into_iter().map(|(l, _)| l).filter(on_page));
+        }
+    }
+    let (mut broken, mut strange) = (0, 0);
+    for (_, frame) in read.frames.iter().enumerate().filter(|(i, _)| rows.iter().all(|r| r.block != Some(*i))) {
+        let on = |l: &Letter| frame.contains(l.middle()) || l.holds(frame.centre());
+        if rows
+            .iter()
+            .filter(|r| r.falls.is_some())
+            .any(|r| r.block.is_some() && r.letters.iter().any(on) && turn_between(falls(frame), r.falls.unwrap_or(0.0)) < 3.0)
+        {
+            broken += 1;
+        } else if !cut_off.iter().any(on) && rows.iter().all(|r| r.falls.is_some() || !r.letters.iter().any(on)) {
+            strange += 1;
+        }
+    }
+    Ok((broken, strange))
+}
+
 /// The rows of a sample one by one, for a look at which of them fall short.
 fn listed(read: &Read, rows: &[Truth], measured: &[Tally]) -> String {
     let line = |(row, one): (&Truth, &Tally)| {
         let (text, all, found) = (row.text().iter().collect::<String>(), one.all, one.found);
-        let whole = found == all && one.off <= 1.0 && one.spaces == 0;
+        let whole = found == all && one.off <= 0.5 && one.spaces == 0;
         let what = row.block.map_or("not found".to_owned(), |block| {
             format!(
                 "{}/{} read, {}/{} clicks, {:.1}° off, {} spaces wrong: {:?}",
@@ -338,7 +368,7 @@ fn pixels(frame: &Tilted, b: [f64; 4], (w, h): (usize, usize)) -> Vec<usize> {
 }
 
 /// How a change came out.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 struct Outcome {
     /// How far the page is from one printed so, as a share of the change ([`apart`]).
     error: f64,
@@ -350,7 +380,22 @@ struct Outcome {
     least: [f64; 2],
     /// How many pixels away from the change are others, and the most one of them is off.
     elsewhere: (usize, u8),
-    took: f64,
+}
+
+impl Outcome {
+    /// Whether nobody would see that the word was changed: no further from perfect than twice what another sheet of the paper is,
+    /// and the ink that crosses it goes on.
+    fn is_unseen(&self) -> bool {
+        self.error <= (2.0 * self.least[0]).max(0.12) && (self.crossed < 12 || self.gap <= 0.15) && self.elsewhere.0 == 0
+    }
+}
+
+/// How long a change took: until the row could be typed in, until a draft of it was drawn, and to apply it (seconds).
+#[derive(Clone, Copy, Debug, Default)]
+struct Times {
+    open: f64,
+    key: f64,
+    apply: f64,
 }
 
 struct Pages<'a> {
@@ -364,8 +409,8 @@ struct Pages<'a> {
 }
 
 /// Compare the pages where the row in `frame`, printed `strength` strong, was changed. `crossed`: the pixels the letters are gone
-/// from where other ink crosses them.
-fn compare(pages: &Pages, frame: &Tilted, strength: f64, crossed: impl Fn(usize) -> bool) -> Result<Outcome> {
+/// from where other ink crosses them. Gives the pixels around the change too.
+fn compare(pages: &Pages, frame: &Tilted, strength: f64, crossed: impl Fn(usize) -> bool) -> Result<(Outcome, Vec<usize>)> {
     let Pages { was, want, bare, after, again } = pages;
     same_size(&[was, want, bare, after, again])?;
     let (size, [long, high]) = ((was.w, was.h), frame.size);
@@ -390,46 +435,85 @@ fn compare(pages: &Pages, frame: &Tilted, strength: f64, crossed: impl Fn(usize)
     let elsewhere = (0..near.len()).filter(|i| !near[*i]).map(off).filter(|d| *d > 0).fold((0, 0), |(n, most), d| (n + 1, d.max(most)));
     let off_by = |page: &Page| [apart(page, want, &first) / apart(was, want, &first), apart(page, want, &gone) / ink.max(1e-9)];
     let [error, gap] = off_by(after);
-    Ok(Outcome { error, gap, least: off_by(again), crossed: gone.len(), elsewhere, took: 0.0 })
+    let least = off_by(again);
+    let crossed = gone.len();
+    Ok((Outcome { error, gap, least, crossed, elsewhere }, whole))
 }
 
 /// How a change was made.
 enum Made {
     /// The page, and how long it took.
-    Set(Arc<Vec<u8>>, f64),
+    Set(Arc<Vec<u8>>, Times),
     Not(&'static str),
 }
 
 /// Change the text of a paragraph as a user does.
 fn change(read: &Recognized, plain: &mut bool) -> Result<Made> {
-    let start = Instant::now();
     let (mut session, id) = open(&read.bytes)?;
+    let mut times = Times::default();
+    let start = Instant::now();
+    if let Some(job) = session.get(id).and_then(|doc| doc.scan_text_job(0, read.block)) {
+        // Drafts can be set as soon as the row itself is read.
+        let mut first = None;
+        let reading = job(&mut |_| first = first.or(Some(start.elapsed())));
+        times.open = first.unwrap_or_else(|| start.elapsed()).as_secs_f64();
+        let start = Instant::now();
+        std::hint::black_box(reading.and_then(|reading| reading.compose(&read.draft)));
+        times.key = start.elapsed().as_secs_f64();
+    }
+    let start = Instant::now();
     if session.apply(id, Edit::EditTextBlock { page: 0, block: read.block, text: read.draft.clone(), style: Default::default() }).is_err() {
         return Ok(Made::Not("refused"));
     }
+    times.apply = start.elapsed().as_secs_f64();
     let bytes = session.save_bytes(id)?;
-    let took = start.elapsed().as_secs_f64();
     *plain = session.get(id).context("the sample")?.text_blocks(0).iter().any(|b| !b.invisible);
-    Ok(Made::Set(bytes, took))
+    Ok(Made::Set(bytes, times))
 }
 
-/// Open the page `bytes`, on which the text was changed, change it back and undo that. An error says what doesn't work.
-fn changed_again(read: &Recognized, bytes: &Arc<Vec<u8>>) -> Result<()> {
-    let says = |session: &Session, id: DocId, text: &str| -> Result<usize> {
-        let blocks = session.get(id).context("the sample")?.text_blocks(0);
-        blocks.iter().position(|b| letters_of(&b.editor_text) == letters_of(text)).context("the new text can't be found")
+/// The paragraph that says `text`, spaces aside, nearest to where `near` is on the page (user space): a watermark says the same in
+/// many places.
+fn says(session: &Session, id: DocId, text: &str, near: [f64; 2]) -> Result<usize> {
+    let blocks = session.get(id).context("the sample")?.text_blocks(0);
+    let away = |b: &TextBlock| {
+        let [x, y] = b.frame.centre();
+        (x - near[0]).hypot(y - near[1])
     };
-    let (mut session, id) = open(bytes)?;
-    let block = says(&session, id, &read.draft)?;
-    let first = session.save_bytes(id)?;
-    session.apply(id, Edit::EditTextBlock { page: 0, block, text: read.text.clone(), style: Default::default() })?;
-    says(&session, id, &read.text)?;
-    session.undo(id)?;
-    says(&session, id, &read.draft)?;
-    if shown(&session.save_bytes(id)?, 72.0)? != shown(&first, 72.0)? {
-        bail!("undoing a second change doesn't give the first one's page");
+    let same = blocks.iter().enumerate().filter(|(_, b)| letters_of(&b.editor_text) == letters_of(text));
+    same.min_by(|a, b| away(a.1).total_cmp(&away(b.1))).map(|(i, _)| i).context("the new text can't be found")
+}
+
+/// Change the row again and again, saving and opening the file in between, until it says the new text for the third time, and undo
+/// and redo the last changes. How many pixels are others than when it was changed once, and the most one of them is off.
+fn over_and_over(read: &Recognized, once: &Arc<Vec<u8>>, near: [f64; 2], ppi: f64) -> Result<(usize, u8)> {
+    let (mut bytes, single) = (read.bytes.clone(), shown(once, ppi)?);
+    let texts = [&read.text, &read.draft, &read.text, &read.draft, &read.text, &read.draft];
+    let steps: Vec<(&String, &String)> = texts.iter().copied().zip(texts.iter().copied().skip(1)).collect();
+    for steps in steps.chunks(2) {
+        let (mut session, id) = open(&bytes)?;
+        for (from, to) in steps {
+            let block = says(&session, id, from, near)?;
+            session.apply(id, Edit::EditTextBlock { page: 0, block, text: (*to).clone(), style: Default::default() })?;
+        }
+        let now = shown(&session.save_bytes(id)?, ppi)?;
+        for _ in steps {
+            session.undo(id)?;
+        }
+        if shown(&session.save_bytes(id)?, ppi)? != shown(&bytes, ppi)? {
+            bail!("undoing doesn't give the page there was");
+        }
+        for _ in steps {
+            session.redo(id)?;
+        }
+        bytes = session.save_bytes(id)?;
+        if shown(&bytes, ppi)? != now {
+            bail!("redoing doesn't give the page there was");
+        }
     }
-    Ok(())
+    let last = shown(&bytes, ppi)?;
+    same_size(&[&last, &single])?;
+    let off = last.px.iter().zip(&single.px).map(|(a, b)| (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0));
+    Ok(off.filter(|d| *d > 0).fold((0, 0), |(n, most), d| (n + 1, d.max(most))))
 }
 
 /// Draw the outline of `corners` on `page`.
@@ -466,16 +550,35 @@ fn boxed(page: &Page, read: &Read, rows: &[Truth]) -> Page {
     page
 }
 
-/// The part of `page` around `letters`, for a look at it.
-fn around(page: &Page, letters: &[Letter]) -> Page {
+/// The part of a page of `w` × `h` around `letters`: left, top, right, bottom.
+fn part_around(letters: &[Letter], (w, h): (usize, usize)) -> [usize; 4] {
     let points = letters.iter().flat_map(|l| l.corners);
     let b = points.fold([f64::MAX, f64::MAX, 0.0, 0.0], |b: [f64; 4], p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]);
     let high = letters.first().map_or(40.0, |l| (l.corners[3][0] - l.corners[0][0]).hypot(l.corners[3][1] - l.corners[0][1]));
     let within = |v: f64, max: usize| v.clamp(0.0, max as f64) as usize;
-    let (x0, y0) = (within(b[0] - high, page.w), within(b[1] - 0.6 * high, page.h));
-    let (x1, y1) = (within(b[2] + high, page.w), within(b[3] + 0.6 * high, page.h));
+    [within(b[0] - high, w), within(b[1] - 0.6 * high, h), within(b[2] + high, w), within(b[3] + 0.6 * high, h)]
+}
+
+/// Where the picture of a change starts on the page.
+fn corner(was: &[Letter], now: &[Letter], page: &Page) -> [usize; 2] {
+    let [x, y, ..] = part_around(&[was, now].concat(), (page.w, page.h));
+    [x, y]
+}
+
+/// The part of `page` around `letters`, for a look at it.
+fn around(page: &Page, letters: &[Letter]) -> Page {
+    let [x0, y0, x1, y1] = part_around(letters, (page.w, page.h));
     let px = (y0..y1).flat_map(|y| page.px[y * page.w + x0..y * page.w + x1].iter().copied()).collect();
     Page { w: x1 - x0, h: y1 - y0, px }
+}
+
+/// What was found on a sample's page before anything is changed.
+struct Found<'a> {
+    read: &'a Read,
+    bytes: &'a Arc<Vec<u8>>,
+    was: &'a Page,
+    /// The paragraph of the row to change.
+    block: Option<usize>,
 }
 
 impl Bench {
@@ -523,6 +626,10 @@ impl Bench {
             std::fs::write(dir.join(format!("watermark-{name}.tsv")), walk(&rows, *ppi))?;
         }
         writeln!(told, "{name}: {} paragraphs, read in {took:.2} s", read.blocks.len())?;
+        let (broken, strange) = surplus(sheet, &read, &rows, &texts)?;
+        if broken + strange > 0 {
+            writeln!(told, "  paragraphs too many: {broken} on a row that has its own, {strange} where there is no text")?;
+        }
         let moved = was.px.iter().zip(&shown(&picture, *ppi)?.px).filter(|(a, b)| a != b).count();
         if moved > 0 {
             writeln!(told, "  {moved} pixels are others before anything is changed")?;
@@ -544,80 +651,174 @@ impl Bench {
         if !good {
             writeln!(told, "  LESS than recorded: {:?} of the level rows, {:?} of the turned ones", known.level, known.turned)?;
         }
-        for (k, Change(row, old, new)) in changes.iter().enumerate() {
-            let own = &sheet.rows[*row];
-            let block = index.iter().position(|i| i == row).and_then(|i| rows[i].block);
-            let mut other = sheet.rows.clone();
-            other[*row].text = own.text.replacen(old, new, 1);
-            let want = shown(&case.page(sheet, &other)?, *ppi)?;
-            let crosses = |kind: Kind| (kind == Kind::Body) != (own.kind == Kind::Body);
-            let alone = Sheet { shapes: sheet.shapes.iter().filter(|(_, kind, _)| !crosses(*kind)).copied().collect(), ..sheet.clone() };
-            let bare = case.page(&alone, &other.iter().filter(|r| !crosses(r.kind)).cloned().collect::<Vec<_>>())?;
-            let bare = shown(&bare, *ppi)?;
-            let other_sheet = Sheet { grain: 1, ..sheet.clone() };
-            let again = shown(&case.page(&other_sheet, &other)?, *ppi)?;
-            let mut plain = false;
-            let recognized = block.map(|block| {
-                let text = read.blocks[block].editor_text.clone();
-                let draft = replaced(&text, &letters_of(&own.text), old, new);
-                (draft.is_some(), Recognized { bytes: bytes.clone(), block, draft: draft.unwrap_or_default(), text })
-            });
-            let made = match &recognized {
-                None => Made::Not("not found"),
-                Some((false, _)) => Made::Not("misread"),
-                Some((true, read)) => change(read, &mut plain)?,
-            };
-            let frame = frame_of(&texts[*row]).context("a row without letters")?;
-            let (before, now) = (sheet.cover(own)?, sheet.cover(&other[*row])?);
-            let crossers = sheet.rows.iter().filter(|r| crosses(r.kind)).map(|r| sheet.cover(r));
-            let crossers = crossers.chain(sheet.shapes.iter().filter(|(_, kind, _)| crosses(*kind)).map(|(shape, ..)| Ok(sheet.shape(*shape))));
-            let crossers = crossers.collect::<Result<Vec<_>>>()?;
-            let times = sheet.grown.unwrap_or(1.0);
-            let crossed = |i: usize| {
-                let (x, y) = (((i % was.w) as f64 / times) as usize, ((i / was.w) as f64 / times) as usize);
-                before.at(x, y) > 0.5 && now.at(x, y) < 0.02 && crossers.iter().any(|c| c.at(x, y) > 0.6)
-            };
-            let after = match &made {
-                Made::Set(bytes, ..) => shown(bytes, *ppi)?,
-                Made::Not(_) => was.clone(),
-            };
-            let mut out = compare(&Pages { was: &was, want: &want, bare: &bare, after: &after, again: &again }, &frame, own.strength, crossed)?;
-            let how = match made {
-                Made::Not(why) => {
-                    out.gap = 1.0;
-                    why.to_owned()
-                }
-                Made::Set(bytes, took) => {
-                    out.took = took;
-                    let wrong = recognized.as_ref().and_then(|(_, read)| changed_again(read, &bytes).err()).map(|e| e.to_string());
-                    let plain = if plain && typed.is_none() { "typed over the scan" } else { "" };
-                    [plain.to_owned(), wrong.unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ")
-                }
-            };
+        let mut unseen = 0;
+        let mut notes = String::new();
+        for (k, one) in changes.iter().enumerate() {
             let limit = known.errors.get(k).copied().unwrap_or(f64::INFINITY);
-            let fine = out.error <= limit + SLACK;
+            let block = index.iter().position(|i| *i == one.0).and_then(|i| rows[i].block);
+            let (fine, perfect) = self.changed(case, (k, one), &Found { read: &read, bytes: &bytes, was: &was, block }, limit, (told, &mut notes))?;
             good &= fine;
-            let [least, least_gap] = out.least;
-            let gap = if out.crossed < 12 {
-                "   –                      ".into()
-            } else {
-                format!("{:>4.2} (least {least_gap:.2}) of {:>4} px", out.gap, out.crossed)
-            };
-            let what = format!("{old} → {new}");
-            writeln!(
-                told,
-                "  change {what:<24} error {:>6.3} (least {least:.3}) {limit:>6.3} {}  gap {gap}  elsewhere {:>6} px, at most {:>3}  {:.2} s  {how}",
-                out.error,
-                if fine { "ok   " } else { "WORSE" },
-                out.elsewhere.0,
-                out.elsewhere.1,
-                out.took
-            )?;
-            let wide: Vec<Letter> = texts[*row].iter().copied().chain(sheet.letters(&other[*row])?).collect();
-            let cuts = [&was, &after, &want].map(|page| around(page, &wide));
-            self.keep(&format!("watermark-{name}-{}", k + 1), &cuts.each_ref())?;
+            unseen += usize::from(perfect);
+        }
+        writeln!(told, "  {unseen} of {} changes can't be told from print", changes.len())?;
+        if let Some(Change(row, old, new)) = changes.iter().find(|c| sheet.rows[c.0].kind == Kind::Mark) {
+            self.replaced_everywhere(case, &bytes, (&sheet.rows[*row].text, old, new), told)?;
+        }
+        if let Some(dir) = &self.out {
+            let path = dir.join(format!("watermark-{name}.txt"));
+            std::fs::write(&path, std::fs::read_to_string(&path)? + &notes)?;
         }
         Ok(good)
+    }
+
+    /// Make change `k` of a sample and measure it. Whether the error is within `limit`, and whether the change can't be seen.
+    fn changed(
+        &self,
+        case: &Case,
+        (k, Change(row, old, new)): (usize, &Change),
+        found: &Found,
+        limit: f64,
+        (told, notes): (&mut String, &mut String),
+    ) -> Result<(bool, bool)> {
+        let (Case { name, ppi, sheet, typed, .. }, Found { read, bytes, was, block }) = (case, found);
+        let own = &sheet.rows[*row];
+        let mut other = sheet.rows.clone();
+        other[*row].text = own.text.replacen(old, new, 1);
+        let want = shown(&case.page(sheet, &other)?, *ppi)?;
+        // The page as it should be without the ink of the other layers, and without this one's.
+        let crosses = |kind: Kind| (kind == Kind::Body) != (own.kind == Kind::Body);
+        let only = |others: bool| -> Result<Page> {
+            let shapes = sheet.shapes.iter().filter(|(_, kind, _)| crosses(*kind) == others).copied().collect();
+            let rows: Vec<Row> = other.iter().filter(|r| crosses(r.kind) == others).cloned().collect();
+            shown(&case.page(&Sheet { shapes, ..sheet.clone() }, &rows)?, *ppi)
+        };
+        let (bare, under) = (only(false)?, only(true)?);
+        let again = shown(&case.page(&Sheet { grain: 1, ..sheet.clone() }, &other)?, *ppi)?;
+        let mut plain = false;
+        let recognized = block.map(|block| {
+            let text = read.blocks[block].editor_text.clone();
+            let draft = replaced(&text, &letters_of(&own.text), old, new);
+            (draft.is_some(), Recognized { bytes: (*bytes).clone(), block, draft: draft.unwrap_or_default(), text })
+        });
+        let made = match &recognized {
+            None => Made::Not("not found"),
+            Some((false, _)) => Made::Not("misread"),
+            Some((true, read)) => change(read, &mut plain)?,
+        };
+        let letters = sheet.letters(own)?;
+        let frame = frame_of(&letters).context("a row without letters")?;
+        let shapes = sheet.shapes.iter().filter(|(_, kind, _)| crosses(*kind)).map(|(shape, ..)| Ok(sheet.shape(*shape)));
+        let alike = |r: &&Row| r.kind == own.kind && r.ink == own.ink && r.strength == own.strength && r.hollow == own.hollow;
+        let scene = Scene {
+            sheet,
+            before: sheet.cover(own)?,
+            now: sheet.cover(&other[*row])?,
+            crossers: sheet.rows.iter().filter(|r| crosses(r.kind)).map(|r| sheet.cover(r)).chain(shapes).collect::<Result<_>>()?,
+            alike: other.iter().filter(alike).map(|r| sheet.cover(r)).collect::<Result<_>>()?,
+            beneath: own.kind == Kind::Mark && !sheet.over,
+        };
+        let times = sheet.grown.unwrap_or(1.0);
+        let crossed = |i: usize| {
+            let (x, y) = (((i % was.w) as f64 / times) as usize, ((i / was.w) as f64 / times) as usize);
+            scene.before.at(x, y) > 0.5 && scene.now.at(x, y) < 0.02 && scene.crossers.iter().any(|c| c.at(x, y) > 0.6)
+        };
+        let after = match &made {
+            Made::Set(bytes, _) => shown(bytes, *ppi)?,
+            Made::Not(_) => (*was).clone(),
+        };
+        let (mut out, whole) = compare(&Pages { was, want: &want, bare: &bare, after: &after, again: &again }, &frame, own.strength, crossed)?;
+        let [least, least_gap] = out.least;
+        let mut how = Vec::new();
+        let mut more = None;
+        match &made {
+            Made::Not(why) => {
+                out.gap = 1.0;
+                how.push((*why).to_owned());
+            }
+            Made::Set(once, times) => {
+                if plain && typed.is_none() {
+                    how.push("typed over the scan".into());
+                }
+                let near = read.blocks[block.unwrap_or_default()].frame.centre();
+                let repeated = recognized.as_ref().map(|(_, read)| over_and_over(read, once, near, *ppi));
+                let close = scene.look(&Views { was, after: &after, want: &want, again: &again, under: &under }, &whole);
+                let same = match repeated {
+                    Some(Ok((0, _))) | None => "the same after five".to_owned(),
+                    Some(Ok((n, most))) => format!("{n} px others after five, at most {most}"),
+                    Some(Err(e)) => {
+                        how.push(format!("{e}"));
+                        "not five times".into()
+                    }
+                };
+                more = Some((close, same, *times));
+            }
+        }
+        let fine = out.error <= limit + SLACK;
+        let gap = if out.crossed < 12 {
+            "   –                      ".into()
+        } else {
+            format!("{:>4.2} (least {least_gap:.2}) of {:>4} px", out.gap, out.crossed)
+        };
+        let (what, took) = (format!("{old} → {new}"), more.as_ref().map_or(0.0, |(_, _, t)| t.open + t.key + t.apply));
+        writeln!(
+            told,
+            "  change {what:<24} error {:>6.3} (least {least:.3}) {limit:>6.3} {}  gap {gap}  elsewhere {:>6} px, at most {:>3}  {took:.2} s  {}",
+            out.error,
+            if fine { "ok   " } else { "WORSE" },
+            out.elsewhere.0,
+            out.elsewhere.1,
+            how.join("; ")
+        )?;
+        let mut perfect = out.is_unseen() && how.is_empty();
+        if let Some((close, same, times)) = &more {
+            let Closely { left, pale, tint, above, tone, .. } = close;
+            perfect &= [left, pale, tint, above].iter().all(|(n, _)| *n == 0) && same == "the same after five";
+            perfect &= tone.is_none_or(|(dark, colour)| (dark - 1.0).abs() < 0.08 && colour < 6.0);
+            let off = |(n, most): &(usize, u32)| if *n == 0 { "0".to_owned() } else { format!("{n} px ({most})") };
+            let tone = tone.map_or("–".into(), |(dark, colour)| format!("{dark:.2} as dark, colour {colour:.1} off"));
+            writeln!(
+                told,
+                "      {} leftover {}, lighter {}, tinted {}, other ink {}, {tone}, {same}; open {:.2} s, key {:.0} ms, apply {:.2} s",
+                if perfect { "  " } else { "!!" },
+                off(left),
+                off(pale),
+                off(tint),
+                off(above),
+                times.open,
+                1000.0 * times.key,
+                times.apply
+            )?;
+            let places = close.places.iter().map(|([x, y], n)| format!("{x},{y} ({n} px)")).collect::<Vec<_>>().join("  ");
+            let [x, y] = corner(&letters, &sheet.letters(&other[*row])?, was);
+            writeln!(notes, "change {} ({what}), its picture starts at {x},{y} of the page; leftovers at {places}", k + 1)?;
+        }
+        let wide: Vec<Letter> = letters.iter().copied().chain(sheet.letters(&other[*row])?).collect();
+        let cuts = [*was, &after, &want].map(|page| around(page, &wide));
+        self.keep(&format!("watermark-{name}-{}", k + 1), &cuts.each_ref())?;
+        Ok((fine, perfect))
+    }
+
+    /// Replace a word of a repeated watermark in all its copies, as Find and Replace does, and say how many it reaches. `text`: what a
+    /// copy says, the word and what takes its place.
+    fn replaced_everywhere(&self, case: &Case, bytes: &Arc<Vec<u8>>, (text, old, new): (&str, &str, &str), told: &mut String) -> Result<()> {
+        let copies = case.sheet.rows.iter().filter(|r| r.text == text).count();
+        let (mut session, id) = open(bytes)?;
+        let query = Replace { find: old.into(), with: new.into(), ..Default::default() };
+        let start = Instant::now();
+        let plan = session.get(id).context("the sample")?.plan_replace(&[0], &query, Which::All, None)?;
+        let (replaced, skipped) = (plan.replaced, plan.skipped_total());
+        if let Some(edit) = plan.edit {
+            session.apply(id, edit)?;
+        }
+        let took = start.elapsed().as_secs_f64();
+        let mut rows = case.sheet.rows.clone();
+        rows.iter_mut().filter(|r| r.text.contains(old)).for_each(|r| r.text = r.text.replace(old, new));
+        let want = shown(&case.page(&case.sheet, &rows)?, case.ppi)?;
+        let (was, after) = (shown(bytes, case.ppi)?, shown(&session.save_bytes(id)?, case.ppi)?);
+        let apart = |a: &Page| a.px.iter().zip(&want.px).map(|(a, b)| by_colour(*a, *b)).filter(|d| *d > 40.0).sum::<f64>();
+        let error = apart(&after) / apart(&was).max(1e-9);
+        writeln!(told, "  replace all {old} → {new}: {replaced} replaced, {skipped} skipped of {copies} copies, error {error:.3}, {took:.2} s")?;
+        Ok(())
     }
 
     /// The group, `at_once` samples at a time. How many came out worse than recorded.
@@ -682,7 +883,14 @@ impl Bench {
             own.iter().for_each(|i| near[*i] = true);
             let count = |here: bool| (0..near.len()).filter(|i| near[*i] == here && was.px[*i] != after.px[*i]).count();
             let how = if plain { "typed over the scan" } else { "" };
-            println!("{i:>4}, row {row}: {} px of it changed, {} elsewhere, {took:.2} s  {how}", count(true), count(false));
+            println!(
+                "{i:>4}, row {row}: {} px of it changed, {} elsewhere, open {:.2} s, key {:.0} ms, apply {:.2} s  {how}",
+                count(true),
+                count(false),
+                took.open,
+                1000.0 * took.key,
+                took.apply
+            );
             let cut = |page: &Page| around(page, &[Letter { c: ' ', corners: frame.corners() }]);
             self.keep(&format!("look-{i}-{row}"), &[&cut(&was), &cut(&after)])
         })
@@ -717,362 +925,6 @@ fn with_another(line: &str) -> Option<String> {
     };
     let (at, new) = (0..chars.len()).filter_map(|i| Some((i, other(chars[i])?))).min_by_key(|(i, _)| i.abs_diff(middle))?;
     Some(chars.iter().enumerate().map(|(i, c)| if i == at { new } else { *c }).collect())
-}
-
-const SONGTI_BOLD: Face = Face(SONGTI, 1, None, 0.0, 0);
-const SONGTI_BLACK: Face = Face(SONGTI, 0, None, 0.0, 0);
-const SONGTI_BOOK: Face = Face(SONGTI, 6, None, 0.0, 0);
-const HEITI: Face = Face("STHeiti Medium.ttc", 1, None, 0.0, 0);
-
-/// A photographed page and one from a scanner.
-const PHOTO: Paper = Paper { colour: [240.0, 235.0, 231.0], shade: 0.07, web: 0.012, grain: 2.4 };
-const SCANNED: Paper = Paper { colour: [252.0, 252.0, 250.0], shade: 0.0, web: 0.0, grain: 1.0 };
-
-/// Sets rows of one sheet.
-struct Set<'a>(&'a mut Fonts);
-
-impl Set<'_> {
-    fn face(&mut self, face: Face, size: f64) -> Result<Type> {
-        self.0.set(&Face(face.0, face.1, face.2, size, face.4))
-    }
-
-    /// The bundled Chinese face that looks written, which is what certificates are set in.
-    fn kai(&self, size: f64) -> Result<Type> {
-        let face = halopdf_fonts::CRAFT_FONTS.iter().find(|f| f.family == "LXGW WenKai Lite").context("built without craft-fonts")?;
-        Ok(Type { font: Arc::new(face.bytes.to_vec()), index: 0, weight: None, size, spread: 0.0 })
-    }
-}
-
-fn body(text: &str, set: &Type, at: [f64; 2]) -> Row {
-    Row {
-        text: text.into(),
-        set: set.clone(),
-        kind: Kind::Body,
-        ink: [22, 22, 26],
-        strength: 1.0,
-        way: Way::Straight(0.0),
-        at,
-        tracking: 0.0,
-        hollow: None,
-    }
-}
-
-/// `texts` one under the other, `pitch` apart.
-fn rows(texts: &[&str], set: &Type, [x, y]: [f64; 2], pitch: f64) -> Vec<Row> {
-    texts.iter().enumerate().map(|(i, text)| body(text, set, [x, y + pitch * i as f64])).collect()
-}
-
-/// A watermark all over a page of `size`: `mark` again and again, `along` apart on a line and the lines `down` apart, every
-/// second line moved on by half of `along`. Those that aren't on the page at all are left out.
-fn all_over(size: (usize, usize), mark: &Row, along: f64, down: f64) -> Vec<Row> {
-    let falls = mark.falls().unwrap_or(0.0);
-    let (sin, cos) = falls.to_radians().sin_cos();
-    let mut out = Vec::new();
-    for j in -30..=30i32 {
-        for i in -12..=12i32 {
-            let (u, v) = (along * (f64::from(i) + 0.5 * f64::from(j.rem_euclid(2))), down * f64::from(j));
-            let at = [mark.at[0] + u * cos - v * sin, mark.at[1] + u * sin + v * cos];
-            let end =
-                [at[0] + mark.set.size * mark.text.chars().count() as f64 * cos, at[1] + mark.set.size * mark.text.chars().count() as f64 * sin];
-            let inside = |p: [f64; 2]| (-20.0..size.0 as f64 + 20.0).contains(&p[0]) && (-20.0..size.1 as f64 + 20.0).contains(&p[1]);
-            if inside(at) || inside(end) || inside([0.5 * (at[0] + end[0]), 0.5 * (at[1] + end[1])]) {
-                out.push(Row { at, ..mark.clone() });
-            }
-        }
-    }
-    out
-}
-
-fn mark(text: &str, set: Type, ink: [u8; 3], strength: f64, falls: f64, at: [f64; 2]) -> Row {
-    Row { text: text.into(), set, kind: Kind::Mark, ink, strength, way: Way::Straight(falls), at, tracking: 0.0, hollow: None }
-}
-
-/// The marks that say `text`, the one nearest the middle of the page first.
-fn nearest(rows: &[Row], text: &str, (w, h): (usize, usize)) -> Result<usize> {
-    let off = |r: &Row| {
-        let (sin, cos) = r.falls().unwrap_or(0.0).to_radians().sin_cos();
-        let half = 0.5 * r.set.size * r.text.chars().count() as f64;
-        (r.at[0] + half * cos - 0.5 * w as f64).hypot(r.at[1] + half * sin - 0.5 * h as f64)
-    };
-    let found = rows.iter().enumerate().filter(|(_, r)| r.kind == Kind::Mark && r.text == text);
-    found.min_by(|a, b| off(a.1).total_cmp(&off(b.1))).map(|(i, _)| i).with_context(|| format!("no mark says {text}"))
-}
-
-/// The rows of an ordinary Chinese page.
-const PROSE: [&str; 8] = [
-    "本次活动面向全体学员开放，报名时间为三月一日至三月十五日。",
-    "每位学员最多选择两门课程，选定以后不能随意更换。",
-    "上课地点在东楼二层，请提前十分钟到场并完成签到。",
-    "课程结束后统一组织考核，成绩合格者发给结业证明。",
-    "考核分为笔试和实际操作两部分，各占总分的一半。",
-    "因故不能参加的学员，应当在开课前三天提出申请。",
-    "教室内请保持安静，离开时带走自己的物品和纸张。",
-    "其他事项另行通知，如有疑问可以向值班人员询问。",
-];
-
-const SHEET: (usize, usize) = (1400, 1000);
-
-fn plain_sheet(rows: Vec<Row>) -> Sheet {
-    Sheet { size: SHEET, paper: SCANNED, shapes: Vec::new(), rows, over: false, turned: 0.0, blur: 0.8, quality: 88, grown: None, grain: 0 }
-}
-
-fn certificate(set: &mut Set) -> Result<Case> {
-    const SIZE: (usize, usize) = (2400, 1680);
-    let (title, text, prize, foot) = (set.kai(150.0)?, set.face(SONGTI_BOLD, 52.0)?, set.face(SONGTI_BLACK, 132.0)?, set.face(HEITI, 46.0)?);
-    let mut all = vec![
-        Row { tracking: 0.55, ..body("荣誉", &title, [620.0, 350.0]) },
-        Row { tracking: 0.55, ..body("证书", &title, [1420.0, 350.0]) },
-        body("示例学院作品《云上书房——面向社区读者的借阅与共读平台》", &text, [296.0, 575.0]),
-        body("在第一届校园阅读节作品征集活动中荣获", &text, [186.0, 655.0]),
-        Row { ink: [188, 34, 40], tracking: 1.0, ..body("二等奖", &prize, [870.0, 885.0]) },
-        body("参赛学生：张三、李四、王五、赵六", &text, [296.0, 1070.0]),
-        body("指导教师：甲老师、乙老师", &text, [296.0, 1147.0]),
-        body("证书编号：00001234", &text, [296.0, 1224.0]),
-        body("校园阅读节示例组织委员会", &foot, [1190.0, 1432.0]),
-        body("2026年12月25日", &foot, [1440.0, 1500.0]),
-    ];
-    let grey = [128, 128, 132];
-    let long = mark("第一届校园阅读节示例证书样张", set.kai(46.0)?, grey, 1.0, -34.0, [420.0, 1010.0]);
-    let short = Row { text: "YD2026".into(), at: [470.0, 1235.0], ..long.clone() };
-    let marks = [all_over(SIZE, &long, 1130.0, 300.0), all_over(SIZE, &short, 1130.0, 300.0)].concat();
-    let (ring, seal_ink) = (set.face(SONGTI_BOLD, 50.0)?, [206, 44, 44]);
-    let seal = |text: &str, set: &Type, way, at| Row { kind: Kind::Seal, ink: seal_ink, strength: 0.92, way, ..body(text, set, at) };
-    let middle = [1675.0, 1425.0];
-    all.push(seal("校园阅读节示例专用章", &ring, Way::Round(118.0), middle));
-    all.push(seal("示例印章", &set.face(SONGTI_BOLD, 44.0)?, Way::Straight(0.0), [middle[0] - 88.0, middle[1] + 118.0]));
-    all.extend(marks);
-    let blue = [36, 50, 96];
-    let mut shapes = vec![
-        (Shape::Ring { centre: middle, radius: 182.0, width: 7.0 }, Kind::Seal, seal_ink),
-        (Shape::Star { centre: middle, radius: 48.0 }, Kind::Seal, seal_ink),
-        (Shape::Star { centre: [1200.0, 285.0], radius: 95.0 }, Kind::Body, [226, 92, 40]),
-        (Shape::Ring { centre: [1200.0, 285.0], radius: 105.0, width: 10.0 }, Kind::Body, [120, 40, 60]),
-    ];
-    for (inset, width) in [(46.0, 7.0), (64.0, 3.0), (84.0, 2.0)] {
-        let (r, b) = (SIZE.0 as f64 - inset, SIZE.1 as f64 - inset);
-        for (from, to) in [([inset, inset], [r, inset]), ([r, inset], [r, b]), ([r, b], [inset, b]), ([inset, b], [inset, inset])] {
-            shapes.push((Shape::Line { from, to, width }, Kind::Body, blue));
-        }
-    }
-    for (x, y) in [(160.0, 160.0), (2240.0, 160.0), (160.0, 1520.0), (2240.0, 1520.0)] {
-        for (dx, dy, radius) in [(0.0, 0.0, 44.0), (-32.0, 20.0, 26.0), (30.0, -22.0, 26.0), (0.0, 0.0, 14.0)] {
-            shapes.push((Shape::Ring { centre: [x + dx, y + dy], radius, width: 4.0 }, Kind::Body, blue));
-        }
-    }
-    let changes = vec![
-        Change(0, "誉", "光"),
-        Change(1, "证", "文"),
-        Change(2, "借阅", "交流"),
-        Change(3, "征集", "评选"),
-        Change(4, "等", "级"),
-        Change(5, "李四", "周七"),
-        Change(6, "甲", "丙"),
-        Change(7, "0000", "5802"),
-        Change(8, "组织", "评审"),
-        Change(9, "25", "28"),
-        Change(nearest(&all, &long.text, SIZE)?, "阅读", "诗歌"),
-        Change(nearest(&all, &short.text, SIZE)?, "2026", "2025"),
-    ];
-    let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None, grain: 0 };
-    Ok(Case { name: "certificate", ppi: 205.0, sheet, changes, typed: None })
-}
-
-/// [`PROSE`] under the marks `marks`, one of which is changed too. The words of `changes` lie under a mark, but for one that
-/// shows how a word beside them comes out.
-fn marked(name: &'static str, set: &Type, marks: Vec<Row>, changes: &[Change], (old, new): (&'static str, &'static str)) -> Result<Case> {
-    let mut all = rows(&PROSE, set, [130.0, 190.0], 92.0);
-    let text = marks.iter().find(|m| m.text.contains(old)).map(|m| m.text.clone()).with_context(|| format!("no mark has {old}"))?;
-    all.extend(marks);
-    let mark = Change(nearest(&all, &text, SHEET)?, old, new);
-    Ok(Case { name, ppi: 150.0, sheet: plain_sheet(all), changes: changes.iter().copied().chain([mark]).collect(), typed: None })
-}
-
-/// The samples. Their words are made up.
-fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
-    let set = &mut Set(fonts);
-    let mut out = vec![certificate(set)?];
-    let (book, bold) = (set.face(SONGTI_BOOK, 36.0)?, set.face(SONGTI_BOLD, 36.0)?);
-    let beside = Change(5, "三天", "五天");
-    let dense = mark("内部资料请勿外传", set.face(SONGTI_BOLD, 40.0)?, [134, 134, 138], 1.0, -30.0, [500.0, 560.0]);
-    let changes = [Change(1, "不能", "不得"), Change(3, "合格", "优秀"), Change(5, "参加", "出席")];
-    out.push(marked("dark and dense", &book, all_over(SHEET, &dense, 420.0, 112.0), &changes, ("请勿", "不可"))?);
-    let red = mark("示例单位专用", set.face(HEITI, 62.0)?, [220, 36, 36], 0.34, -35.0, [470.0, 620.0]);
-    let blue = Row { ink: [36, 76, 214], way: Way::Straight(28.0), at: [470.0, 380.0], ..red.clone() };
-    let changes = [Change(1, "更换", "变动"), Change(3, "合格", "优秀"), Change(4, "操作", "动手"), beside];
-    out.push(marked("red over the text", &bold, all_over(SHEET, &red, 560.0, 210.0), &changes, ("专用", "存档"))?);
-    let changes = [Change(1, "最多", "至少"), Change(3, "合格", "优秀"), Change(4, "实际", "动手"), beside];
-    out.push(marked("blue over the text", &bold, all_over(SHEET, &blue, 560.0, 210.0), &changes, ("单位", "公司"))?);
-    for case in out.iter_mut().skip(2) {
-        case.sheet.over = true;
-        case.sheet.rows[3].ink = [186, 30, 36];
-    }
-    let big = Row { tracking: 0.1, ..mark("机密", set.face(HEITI, 470.0)?, [206, 206, 212], 1.0, -30.0, [300.0, 875.0]) };
-    let hollow = Row { hollow: Some(9.0), ink: [222, 70, 70], strength: 0.8, ..big.clone() };
-    let changes = [Change(1, "随意", "自行"), Change(4, "笔试", "面谈"), Change(5, "参加", "出席"), Change(0, "学员", "居民")];
-    out.push(marked("one large word", &book, vec![big], &changes, ("机", "绝"))?);
-    out.push(marked("one large outline", &book, vec![hollow], &changes, ("机", "绝"))?);
-    out.push(table(set)?);
-    out.push(contract(set)?);
-    let faint = mark("示例单位内部使用", set.face(SONGTI_BOLD, 44.0)?, [186, 186, 190], 1.0, -35.0, [480.0, 640.0]);
-    let faint = all_over(SHEET, &faint, 520.0, 170.0);
-    let changes = [Change(1, "选择", "报读"), Change(3, "组织", "安排"), beside];
-    let mut askew = marked("askew by 2 degrees", &book, faint.clone(), &changes, ("单位", "公司"))?;
-    askew.sheet.turned = 2.0;
-    out.push(askew);
-    let mut poor = marked("compressed and enlarged", &bold, faint, &changes, ("单位", "公司"))?;
-    // Drawn as small as it was taken from the screen, then made as large as the others.
-    const LESS: f64 = 0.62;
-    for row in &mut poor.sheet.rows {
-        (row.set.size, row.at) = (row.set.size * LESS, row.at.map(|v| v * LESS));
-    }
-    poor.sheet.size = SHEET_SMALL;
-    (poor.sheet.blur, poor.sheet.quality, poor.sheet.grown) = (0.45, 38, Some(1.0 / LESS));
-    out.push(poor);
-    out.push(directions(set)?);
-    out.push(seal(set)?);
-    for (name, mark) in [("typed, marks as text", Mark::Text), ("typed, marks in a form", Mark::Form), ("typed, marks a picture", Mark::Picture)] {
-        out.push(typed_page(set, name, mark)?);
-    }
-    Ok(out)
-}
-
-/// A page of a PDF, with text in two languages and a watermark over it.
-fn typed_page(set: &mut Set, name: &'static str, mark: Mark) -> Result<Case> {
-    const TEXT: [&str; 4] = [
-        "The meeting room on the second floor is open to all members.",
-        "Please book it two days ahead and leave it as you found it.",
-        "Lost keys are replaced at the front desk for a small fee.",
-        "Questions about these rules can be sent to the office.",
-    ];
-    let latin = set.face(Face("Supplemental/Arial.ttf", 0, None, 0.0, 0), 34.0)?;
-    let mut all = rows(&PROSE[..4], &set.kai(36.0)?, [130.0, 190.0], 92.0);
-    all.extend(rows(&TEXT, &latin, [130.0, 570.0], 92.0));
-    let grey = self::mark("示例单位内部使用", set.kai(60.0)?, [90, 90, 96], 0.4, -35.0, [330.0, 640.0]);
-    all.extend(all_over(SHEET, &grey, 660.0, 230.0));
-    let mut changes = vec![Change(1, "学员", "居民"), Change(3, "合格", "优秀"), Change(4, "second", "fourth"), Change(6, "keys", "bags")];
-    if mark != Mark::Picture {
-        changes.push(Change(nearest(&all, &grey.text, SHEET)?, "单位", "公司"));
-    }
-    let sheet = plain_sheet(all);
-    let press = Press::of(&sheet, 150.0)?;
-    Ok(Case { name, ppi: 150.0, sheet, changes, typed: Some((press, mark)) })
-}
-
-const SHEET_SMALL: (usize, usize) = (868, 620);
-
-fn table(set: &mut Set) -> Result<Case> {
-    let (head, cell) = (set.face(HEITI, 32.0)?, set.face(Face(TIMES, 0, None, 0.0, 0), 34.0)?);
-    let columns = [120.0, 400.0, 640.0, 880.0, 1120.0];
-    let lines = [
-        ["材料名称", "数量", "单价", "金额", "备注"],
-        ["甲类钢板", "128", "36.50", "4672.00", "A-01"],
-        ["乙类钢板", "96", "41.25", "3960.00", "A-02"],
-        ["铝合金条", "540", "7.80", "4212.00", "B-07"],
-        ["紧固螺栓", "2300", "0.65", "1495.00", "C-11"],
-        ["密封垫片", "860", "1.20", "1032.00", "C-15"],
-        ["绝缘胶带", "75", "9.90", "742.50", "D-03"],
-        ["合计", "3999", "", "16113.50", ""],
-    ];
-    let mut all = Vec::new();
-    for (j, line) in lines.iter().enumerate() {
-        for (text, x) in line.iter().zip(columns).filter(|(t, _)| !t.is_empty()) {
-            let set = if text.is_ascii() { &cell } else { &head };
-            all.push(body(text, set, [x + 24.0, 170.0 + 96.0 * j as f64]));
-        }
-    }
-    let find = |text: &str| all.iter().position(|r| r.text == text).with_context(|| format!("no cell says {text}"));
-    let mut changes = vec![
-        Change(find("36.50")?, "36", "58"),
-        Change(find("4212.00")?, "00", "75"),
-        Change(find("C-11")?, "11", "24"),
-        Change(find("3999")?, "3999", "4068"),
-        Change(find("紧固螺栓")?, "螺栓", "铆钉"),
-        Change(find("128")?, "128", "175"),
-    ];
-    let grey = mark("样张仅供测试", set.face(SONGTI_BOLD, 50.0)?, [178, 178, 184], 1.0, -35.0, [480.0, 620.0]);
-    all.extend(all_over(SHEET, &grey, 480.0, 170.0));
-    changes.push(Change(nearest(&all, &grey.text, SHEET)?, "测试", "练习"));
-    let ink = [60, 60, 66];
-    let mut sheet = plain_sheet(all);
-    let (left, right, top, bottom) = (columns[0], 1300.0, 110.0, 110.0 + 96.0 * lines.len() as f64);
-    let across = (0..=lines.len()).map(|j| top + 96.0 * j as f64).map(|y| Shape::Line { from: [left, y], to: [right, y], width: 2.0 });
-    let down = columns.into_iter().chain([right]).map(|x| Shape::Line { from: [x, top], to: [x, bottom], width: 2.0 });
-    sheet.shapes = across.chain(down).map(|s| (s, Kind::Body, ink)).collect();
-    Ok(Case { name: "table", ppi: 150.0, sheet, changes, typed: None })
-}
-
-fn contract(set: &mut Set) -> Result<Case> {
-    const TEXT: [&str; 10] = [
-        "This agreement is made between the Supplier and the Customer named",
-        "on the first page, and takes effect on 14 March 2026. The Supplier",
-        "shall deliver the goods listed in Schedule A within thirty days of",
-        "each order. Payment is due within sixty days of the invoice date.",
-        "Either party may end this agreement by giving ninety days notice in",
-        "writing. The Customer shall keep all drawings, prices and samples",
-        "secret, both during the agreement and for five years afterwards.",
-        "Any change to these terms must be made in writing and signed by",
-        "both parties. If one term is found to be void, the others remain",
-        "in force. Disputes are settled by the courts at the seller's seat.",
-    ];
-    let text = set.face(Face(TIMES, 0, None, 0.0, 0), 40.0)?;
-    let mut all = rows(&TEXT, &text, [130.0, 150.0], 80.0);
-    let grey =
-        mark("CONFIDENTIAL", set.face(Face("Supplemental/Arial Bold.ttf", 0, None, 0.0, 0), 124.0)?, [198, 198, 204], 1.0, -33.0, [330.0, 800.0]);
-    let above = [[-0.0, -430.0], [0.0, 0.0], [330.0, 390.0]].map(|[x, y]| Row { at: [grey.at[0] + x, grey.at[1] + y], ..grey.clone() });
-    all.extend(above);
-    let changes = vec![
-        Change(0, "between", "amongst"),
-        Change(3, "days", "week"),
-        Change(6, "the", "its"),
-        Change(1, "March", "April"),
-        Change(nearest(&all, &grey.text, SHEET)?, "CONFID", "CREDID"),
-    ];
-    Ok(Case { name: "contract", ppi: 150.0, sheet: plain_sheet(all), changes, typed: None })
-}
-
-/// Rows of text in several directions on one page.
-fn directions(set: &mut Set) -> Result<Case> {
-    let (text, wide) = (set.face(SONGTI_BOLD, 40.0)?, set.face(HEITI, 40.0)?);
-    let turned = |text: &str, set: &Type, falls, at| Row { way: Way::Straight(falls), ..body(text, set, at) };
-    let all = vec![
-        body("同一页上有几种方向的文字", &text, [420.0, 110.0]),
-        turned("向下倾斜十五度的一行说明文字", &text, 15.0, [150.0, 220.0]),
-        turned("向上倾斜三十五度的另一行", &wide, -35.0, [180.0, 860.0]),
-        turned("横放着的九十度文字", &text, 90.0, [1240.0, 220.0]),
-        Row { way: Way::Stacked, ..body("从上到下竖排的字", &wide, [1080.0, 250.0]) },
-        turned("Rising text at 35 degrees", &set.face(Face(TIMES, 0, None, 0.0, 0), 42.0)?, -35.0, [560.0, 900.0]),
-        body("最后一行仍然是水平的", &text, [300.0, 950.0]),
-    ];
-    let changes = vec![
-        Change(0, "几种", "三种"),
-        Change(1, "说明", "普通"),
-        Change(2, "另一行", "第二行"),
-        Change(3, "文字", "标题"),
-        Change(4, "竖排", "直排"),
-        Change(5, "text", "line"),
-    ];
-    Ok(Case { name: "several directions", ppi: 150.0, sheet: plain_sheet(all), changes, typed: None })
-}
-
-/// Text round a seal, which nothing is asked of yet, and rows under it.
-fn seal(set: &mut Set) -> Result<Case> {
-    let (text, ring) = (set.face(SONGTI_BOLD, 42.0)?, set.face(SONGTI_BOLD, 54.0)?);
-    let (ink, middle) = ([206, 40, 42], [900.0, 560.0]);
-    let pressed = |text: &str, set: &Type, way, at| Row { kind: Kind::Seal, ink, strength: 0.92, way, ..body(text, set, at) };
-    let all = vec![
-        body("以上内容经双方核对无误，特此确认。", &text, [140.0, 240.0]),
-        body("单位名称：示例贸易有限公司", &text, [560.0, 540.0]),
-        body("签署日期：2026年12月25日", &text, [560.0, 630.0]),
-        pressed("示例贸易有限公司专用章", &ring, Way::Round(150.0), middle),
-        pressed("合同专用", &set.face(SONGTI_BOLD, 46.0)?, Way::Straight(0.0), [middle[0] - 92.0, middle[1] + 150.0]),
-    ];
-    let mut sheet = plain_sheet(all);
-    sheet.shapes = vec![
-        (Shape::Ring { centre: middle, radius: 225.0, width: 9.0 }, Kind::Seal, ink),
-        (Shape::Star { centre: middle, radius: 62.0 }, Kind::Seal, ink),
-    ];
-    let changes = vec![Change(0, "双方", "三方"), Change(1, "贸易", "建筑"), Change(2, "25日", "26号"), Change(4, "专用", "备案")];
-    Ok(Case { name: "seal", ppi: 150.0, sheet, changes, typed: None })
 }
 
 #[cfg(test)]
@@ -1115,7 +967,7 @@ mod tests {
         };
         let bar = |from: f64, to: f64| move |[u, v]: [f64; 2]| from < u && u < to && 5.0 < v && v < 15.0;
         let (was, want) = (page(&bar(20.0, 30.0)), page(&bar(24.0, 38.0)));
-        let measure = |after: &Page| compare(&Pages { was: &was, want: &want, bare: &want, after, again: &want }, &frame, 1.0, |_| false).unwrap();
+        let measure = |after: &Page| compare(&Pages { was: &was, want: &want, bare: &want, after, again: &want }, &frame, 1.0, |_| false).unwrap().0;
         assert_eq!((measure(&want).error, measure(&want).elsewhere), (0.0, (0, 0)));
         assert_eq!(measure(&was).error, 1.0);
         let mut other = want.clone();

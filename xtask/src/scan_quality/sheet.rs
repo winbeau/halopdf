@@ -196,6 +196,37 @@ impl Cover {
         if x < self.w && y < self.h { self.v[y * self.w + x] } else { 0.0 }
     }
 
+    /// The most of it within `reach` pixels of `x`, `y`.
+    pub fn most(&self, x: usize, y: usize, reach: usize) -> f32 {
+        self.near(x, y, reach).fold(0.0, f32::max)
+    }
+
+    /// The least of it within `reach` pixels of `x`, `y`.
+    pub fn least(&self, x: usize, y: usize, reach: usize) -> f32 {
+        self.near(x, y, reach).fold(1.0, f32::min)
+    }
+
+    fn near(&self, x: usize, y: usize, reach: usize) -> impl Iterator<Item = f32> {
+        // Far from the ink there is nothing to look at.
+        let far = x + reach < self.x || y + reach < self.y || x > self.x + self.w + reach || y > self.y + self.h + reach;
+        let rows = if far { 0..1 } else { y.saturating_sub(reach)..y + reach + 1 };
+        let columns = if far { 0..1 } else { x.saturating_sub(reach)..x + reach + 1 };
+        rows.flat_map(move |y| columns.clone().map(move |x| if far { 0.0 } else { self.at(x, y) }))
+    }
+
+    /// It blurred by a normal curve of deviation `sigma` pixels, with room for that around it.
+    pub fn soft(&self, sigma: f64) -> Cover {
+        let room = (3.0 * sigma).ceil() as usize;
+        let (left, top) = (room.min(self.x), room.min(self.y));
+        let (w, h) = (self.w + left + room, self.h + top + room);
+        let mut px = vec![[0.0; 3]; w * h];
+        for (y, row) in self.v.chunks(self.w.max(1)).enumerate() {
+            row.iter().enumerate().for_each(|(x, v)| px[(y + top) * w + x + left] = [*v; 3]);
+        }
+        let v = blurred(px, (w, h), sigma as f32).into_iter().map(|p| p[0]).collect();
+        Cover { x: self.x - left, y: self.y - top, w, h, v }
+    }
+
     /// Cover the inside of `contours` (the nonzero winding rule).
     fn fill(&mut self, contours: &[Vec<[f64; 2]>]) {
         let rows = self.h * FINE;
@@ -266,20 +297,23 @@ impl Sheet {
         [middle[0] + x * cos - y * sin, middle[1] + x * sin + y * cos]
     }
 
-    /// The letters of `row` that are whole on the page, in the picture's pixels.
-    pub fn letters(&self, row: &Row) -> Result<Vec<Letter>> {
+    /// Every character of `row` with its place in the picture's pixels, and whether all of it is on the page.
+    pub fn placed(&self, row: &Row) -> Result<Vec<(Letter, bool)>> {
         let times = self.grown.unwrap_or(1.0);
         let (w, h) = (self.size.0 as f64, self.size.1 as f64);
-        let mut out = Vec::new();
-        for (c, g, spot) in row.set()? {
+        let place = |(c, g, spot): (char, GlyphOutline, Spot)| {
             let (high, low) = if is_square(c) { (0.88, -0.12) } else { (0.75, -0.21) };
             let (wide, high, low) = (g.width * row.set.size, high * row.set.size, low * row.set.size);
             let corners = [(0.0, high), (wide, high), (wide, low), (0.0, low)].map(|(x, up)| self.lies(spot.at(x, up)));
-            if !c.is_whitespace() && corners.iter().all(|[x, y]| (0.0..w).contains(x) && (0.0..h).contains(y)) {
-                out.push(Letter { c, corners: corners.map(|p| p.map(|v| v * times)) });
-            }
-        }
-        Ok(out)
+            let whole = corners.iter().all(|[x, y]| (0.0..w).contains(x) && (0.0..h).contains(y));
+            (Letter { c, corners: corners.map(|p| p.map(|v| v * times)) }, whole)
+        };
+        Ok(row.set()?.into_iter().map(place).collect())
+    }
+
+    /// The letters of `row` that are whole on the page.
+    pub fn letters(&self, row: &Row) -> Result<Vec<Letter>> {
+        Ok(self.placed(row)?.into_iter().filter(|(l, whole)| *whole && !l.c.is_whitespace()).map(|(l, _)| l).collect())
     }
 
     /// Where the ink of `row` is on the sheet.
