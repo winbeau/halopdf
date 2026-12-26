@@ -665,6 +665,18 @@ fn joined(lines: Vec<ReadLine>) -> Vec<ReadLine> {
     out
 }
 
+/// Two words that are one.
+fn one_word(a: &Word, b: &Word) -> Word {
+    let [long, more] = [a, b].map(|w| w.text.chars().count() as f32);
+    let sure = a.confidence.zip(b.confidence).map(|(x, y)| (long * x + more * y) / (long + more));
+    let text = format!("{}{}", a.text, b.text);
+    let word = match a.tilt {
+        Some(at) => Word::tilted(text, at.with([b.at()]), ID),
+        None => Word::new(text, [a.rect[0].min(b.rect[0]), a.rect[1].min(b.rect[1]), a.rect[2].max(b.rect[2]), a.rect[3].max(b.rect[3])], ID),
+    };
+    Word { confidence: sure, ..word }
+}
+
 /// Put `piece`, the next of its line, after `row`.
 fn follow(row: &mut ReadLine, piece: ReadLine) {
     let (own, next) = (directions::tilted(&row.at), directions::tilted(&piece.at));
@@ -677,9 +689,7 @@ fn follow(row: &mut ReadLine, piece: ReadLine) {
     if let (Some(last), Some(first)) = (row.line.words.last_mut(), words.peek()) {
         let (at, then) = (last.at(), first.at());
         if at.own(then.origin)[0] - at.size[0] < 0.15 * at.size[1] {
-            let (a, b) = (last.text.chars().count() as f32, first.text.chars().count() as f32);
-            let sure = last.confidence.zip(first.confidence).map(|(x, y)| (a * x + b * y) / (a + b));
-            *last = Word { confidence: sure, ..Word::tilted(format!("{}{}", last.text, first.text), at.with([then]), ID) };
+            *last = one_word(last, first);
             words.next();
         }
     }

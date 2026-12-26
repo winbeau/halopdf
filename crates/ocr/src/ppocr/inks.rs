@@ -4,10 +4,10 @@
 
 use rten_imageproc::{PointF, RotatedRect};
 
-use super::{DETECT_PIXELS, Ends, PpOcr, arranged, turned, upright, whole_rows};
+use super::{DETECT_PIXELS, Ends, PpOcr, arranged, is_square, one_word, turned, upright, whole_rows};
 use crate::layers::{Layers, NONE, layers};
 use crate::marks::{ReadLine, Told, compared};
-use crate::{Line, OcrError, OcrImage, Tilted, directions};
+use crate::{Line, OcrError, OcrImage, Tilted, Word, directions};
 
 /// A page of more pixels is taken apart at half its size, about 200 dpi and more on an A4 page. That takes less time and memory.
 const LARGE: usize = 16_000_000;
@@ -178,7 +178,7 @@ impl PpOcr {
                 let Some(line) = self.line(sheet, at, laid, &mut ends)? else { continue };
                 // What crosses it may have taken a part of it along.
                 let again = if own == 0 && (TEXT..97.0).contains(&line.sure) { self.line(image, at, laid, &mut ends)? } else { None };
-                read.push(again.filter(|again| again.sure > line.sure && again.chars.len() >= line.chars.len()).unwrap_or(line));
+                read.push(closed_up(again.filter(|again| again.sure > line.sure && again.chars.len() >= line.chars.len()).unwrap_or(line)));
             }
             let mut read = self.as_the_page_lies(sheet, read)?;
             read.retain(|line| {
@@ -221,7 +221,7 @@ impl PpOcr {
                 let other = again.line.text() != line.line.text();
                 other && again.sure > line.sure - 0.5 && again.chars.len() >= line.chars.len()
             };
-            let clearer = clearer.filter(as_good);
+            let clearer = clearer.map(closed_up).filter(as_good);
             other |= clearer.is_some();
             lines.push(clearer.unwrap_or(line));
         }
@@ -264,7 +264,7 @@ impl PpOcr {
             let piece = |other: &ReadLine| directions::covered(&other.at, std::iter::once(at)) > 0.6 && sheet_of(inks, &other.at) == Some(own);
             if said(&line) > lines.iter().filter(|other| piece(other)).map(said).sum() {
                 lines.retain(|other| !piece(other));
-                lines.push(line);
+                lines.push(closed_up(line));
                 any = true;
             }
         }
@@ -327,6 +327,28 @@ fn whole(image: &OcrImage) -> f64 {
     (DETECT_PIXELS / (image.rgba().len() as f64 / 4.0)).sqrt().min(1.0)
 }
 
+/// `line` with the words of square characters put together that a stroke taken off between them seems to part: a real space is
+/// wider.
+fn closed_up(mut line: ReadLine) -> ReadLine {
+    let middles: Vec<(char, f32)> = line.chars.iter().map(|(c, _, [from, to])| (*c, 0.5 * (from + to))).collect();
+    let mut apart: Vec<f32> = middles.windows(2).filter(|p| is_square(p[0].0) && is_square(p[1].0)).map(|p| p[1].1 - p[0].1).collect();
+    apart.sort_by(f32::total_cmp);
+    let Some(usual) = apart.get(apart.len() / 2).copied() else { return line };
+    let mut words: Vec<Word> = Vec::with_capacity(line.line.words.len());
+    let mut at = 0usize;
+    for word in line.line.words {
+        let pair = at.checked_sub(1).and_then(|before| Some((middles.get(before)?, middles.get(at)?)));
+        let near = pair.is_some_and(|(a, b)| is_square(a.0) && is_square(b.0) && b.1 - a.1 < 1.45 * usual);
+        at += word.text.chars().count();
+        match words.last_mut().filter(|_| near) {
+            Some(last) => *last = one_word(last, &word),
+            None => words.push(word),
+        }
+    }
+    line.line.words = words;
+    line
+}
+
 /// `image` at half its size.
 fn halved(image: &OcrImage) -> Option<OcrImage> {
     let (w, h) = (image.width() as usize / 2, image.height() as usize / 2);
@@ -348,7 +370,6 @@ fn slant(lines: &[RotatedRect]) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Word;
     use crate::test_page::Page;
 
     const BLACK: [u8; 3] = [20, 20, 24];
@@ -394,6 +415,22 @@ mod tests {
         assert_eq!(between(&[n, 1, 1, 0, 0, 0, 1, n], 1, 10), 3, "whichever is asked for");
         assert_eq!(between(&[n, 1, 1, 0, 0, 0, n, 1, n], 0, 10), 0);
         assert_eq!(between(&[1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1], 0, 10), 0);
+    }
+
+    /// Four characters an em apart, a little more after the first and a space after the third.
+    #[test]
+    fn square_characters_a_little_apart_are_one_word() {
+        let word = |text: &str, left: f32, right: f32| Word::new(text, [left, 0.0, right, 20.0], "ppocr").with_confidence(90.0);
+        let chars = [('一', 10.0), ('二', 34.0), ('三', 54.0), ('四', 84.0), ('五', 104.0), ('六', 124.0)];
+        let line = ReadLine {
+            line: Line { words: vec![word("一", 0.0, 20.0), word("二三", 24.0, 64.0), word("四五六", 74.0, 134.0)] },
+            at: RotatedRect::new(PointF::from_yx(10.0, 67.0), rten_imageproc::Vec2::from_yx(-1.0, 0.0), 134.0, 20.0),
+            sure: 90.0,
+            chars: chars.map(|(c, x)| (c, 0.9, [x - 10.0, x + 10.0])).to_vec(),
+            copy: false,
+        };
+        let line = closed_up(line).line;
+        assert_eq!((line.text().as_str(), line.words[0].rect), ("一二三 四五六", [0.0, 0.0, 64.0, 20.0]));
     }
 
     /// Every row under a grey watermark that climbs across all of them is read as without it, and after the text each copy of
