@@ -4,12 +4,12 @@
 
 use std::cell::OnceCell;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use rten_imageproc::{PointF, RotatedRect};
 
 use super::{DETECT_PIXELS, Ends, Found, PpOcr, arranged, is_square, one_word, turned, upright, whole_rows};
-use crate::layers::{Layers, NONE, layers};
+use crate::layers::{Layers, NONE, layers, level_box};
 use crate::marks::{ReadLine, Told, compared};
 use crate::{Line, OcrError, OcrImage, Tilted, Word, directions};
 
@@ -24,7 +24,48 @@ const CLEAR: f32 = 85.0;
 
 /// Whether a line on a sheet is text: a letter by itself may be a stroke of something else.
 fn says(line: &ReadLine) -> bool {
-    line.sure > if line.chars.len() > 1 { TEXT } else { 90.0 } && line.chars.iter().any(|c| c.0.is_alphanumeric())
+    // A few letters may be made of anything.
+    let least = match line.chars.len() {
+        ..=1 => 90.0,
+        2 | 3 => 80.0,
+        _ => TEXT,
+    };
+    line.sure > least && line.chars.iter().any(|c| c.0.is_alphanumeric())
+}
+
+/// The places in `at` that have print of sheet `own`.
+fn print_at<'a>(inks: &'a Layers, own: usize, at: &'a RotatedRect) -> impl Iterator<Item = PointF> + 'a {
+    let place = |i: usize| PointF::from_yx((i / inks.width) as f32 + 0.5, (i % inks.width) as f32 + 0.5);
+    inks.pixels(at).filter(move |i| usize::from(inks.whose[*i]) == own).map(place)
+}
+
+/// `at` without the rules above and below its text, which has its `print` at these places: in a table the box of a few letters may
+/// be as high as their cell.
+fn between_rules(at: &RotatedRect, print: impl Iterator<Item = PointF>) -> RotatedRect {
+    let (up, centre, wide, high) = (at.up_axis(), at.center(), at.width(), at.height());
+    let mut rows = vec![0u32; high.max(0.0).ceil() as usize + 1];
+    for p in print {
+        let down = 0.5 * high - (p.x - centre.x) * up.x - (p.y - centre.y) * up.y;
+        if let Some(n) = rows.get_mut(down.max(0.0) as usize) {
+            *n += 1;
+        }
+    }
+    let rule = |v: &usize| rows[*v] as f32 > 0.85 * wide;
+    let third = rows.len() / 3;
+    let (above, below) = ((0..third).rev().find(rule), (rows.len() - third..rows.len()).find(rule));
+    if above.is_none() && below.is_none() {
+        return *at;
+    }
+    // A rule is blurred, too.
+    let (from, to) = (above.map_or(0, |v| v + 3), below.map_or(rows.len(), |v| v.saturating_sub(2)));
+    let inked = |v: &usize| rows[*v] > 0;
+    let (Some(top), Some(bottom)) = ((from..to).find(inked), (from..to).rev().find(inked)) else { return *at };
+    let room = 0.18 * (bottom + 1 - top) as f32;
+    let (top, bottom) = ((top as f32 - room).max(from as f32), (bottom as f32 + 1.0 + room).min(to as f32));
+    if bottom - top < 6.0 {
+        return *at;
+    }
+    RotatedRect::new(directions::point(at, 0.0, 0.5 * (top + bottom - high)), up, wide, bottom - top)
 }
 
 /// How high most of `lines` are.
@@ -32,6 +73,12 @@ fn middle_height(lines: &[ReadLine]) -> Option<f32> {
     let mut heights: Vec<f32> = lines.iter().map(|line| line.at.height()).collect();
     heights.sort_by(f32::total_cmp);
     heights.get(heights.len() / 2).copied()
+}
+
+/// Whether the characters of a line stand beside one another as straight as its box. Those around a seal don't.
+fn is_straight(line: &ReadLine) -> bool {
+    let wide: f32 = line.chars.iter().map(|c| if is_square(c.0) { 1.0 } else { 0.4 }).sum();
+    line.chars.len() < 4 || line.at.width() > 0.45 * wide * line.at.height()
 }
 
 /// How much a line says, and how surely.
@@ -210,20 +257,23 @@ impl PpOcr {
             let sheet = sheets.image(own)?;
             let seen = if own == 0 { Vec::new() } else { glance.iter().filter(|at| sheet_of(inks, at, 1) == Some(own)).copied().collect() };
             let boxes = self.closer(sheets, own, seen)?;
+            let boxes: Vec<RotatedRect> = boxes.iter().map(|at| between_rules(at, print_at(inks, own, at))).collect();
             let read = self.lines_with(sheet, &boxes, |_, line| {
                 let Some(line) = line else { return Ok(None) };
                 // What crosses a line may have taken a part of it along, which the page still has.
                 let doubtful = own == 0 && (TEXT..97.0).contains(&line.sure);
                 let slanted = line.line.words.iter().any(|word| word.tilt.is_some());
                 let both = if doubtful { Some(self.reading_in(&[sheet, image], line.at, slanted)?) } else { None };
-                Ok(Some(closed_up(both.filter(|both| both.chars.len() >= line.chars.len()).unwrap_or(line))))
+                Ok(Some(closed_up(both.filter(|both| both.chars.len() >= line.chars.len()).unwrap_or(line), |at| print_at(inks, own, at).count())))
             })?;
             let mut read = self.as_the_page_lies(sheet, read.into_iter().flatten().collect())?;
             read.retain(|line| {
                 // What is left of dark print's thin strokes lies as that does, and under it.
                 let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
-                let remains = inks.light[own] && directions::covered(&line.at, same) > 0.6;
-                says(line) && !remains
+                // Or, when that is lower, a bit of its strokes that passes for a character.
+                let bit = line.chars.len() < 3 && own > 0;
+                let same = same.filter(|l| inks.light[own] || bit && l.height() > 1.15 * line.at.height());
+                says(line) && is_straight(line) && directions::covered(&line.at, same) < 0.6
             });
             // Of level text a word that is there twice is no mark.
             let (slanted, mut level): (Vec<_>, Vec<_>) = read.into_iter().partition(is_slanted);
@@ -234,7 +284,7 @@ impl PpOcr {
                 && let Some(usual) = middle_height(&slanted)
             {
                 // Among slanted text a few small level letters are bits of it that other ink cut off.
-                level.retain(|line| line.chars.len() > 3 || line.at.height() > 0.6 * usual);
+                level.retain(|line| line.chars.len() > 3 || line.sure > 95.0 && line.at.height() > 0.8 * usual);
             }
             let slanted = compared(slanted, inks, own as u8);
             slanted.iter().for_each(|line| told[own].take(&line.at));
@@ -254,7 +304,7 @@ impl PpOcr {
                 let (taken, all) = told.iter().map(|told| told.count(at)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
                 all > 0 && 2 * taken >= all
             };
-            let rest: Vec<RotatedRect> = found.lines()?.iter().filter(|at| !known(at)).copied().collect();
+            let rest: Vec<RotatedRect> = found.get()?.0.iter().filter(|at| !known(at)).copied().collect();
             lines.extend(self.lines(image, &rest)?.into_iter().flatten().filter(says));
         }
         Ok(arranged(once(lines)))
@@ -263,16 +313,18 @@ impl PpOcr {
     /// The text of the page as it is, but for the lines that other ink crosses: those are read on their own sheet where that is
     /// clearer, and one that was missed or broken is put in. Whether any was.
     fn mended(&self, image: &OcrImage, found: &Found, sheets: &Sheets, glance: Option<Vec<RotatedRect>>) -> Result<(Vec<Line>, bool), OcrError> {
-        let (inks, found) = (sheets.inks, found.lines()?);
-        let (again, across) = (AtomicBool::new(false), AtomicBool::new(false));
+        let inks = sheets.inks;
+        let (found, doubtful) = found.get()?;
+        let (again, across) = (AtomicBool::new(false), AtomicUsize::new(0));
         let lines = self.lines_with(image, found, |(at, laid), line| {
             let Some(line) = line else { return Ok(None) };
             if line.chars.len() < 3 {
                 return Ok(Some(line));
             }
             let Some(own) = sheet_of(inks, &line.at, 0).filter(|own| crossed(inks, &line.at, *own, true)) else { return Ok(Some(line)) };
-            across.store(true, Ordering::Relaxed);
-            let clearer = self.line(sheets.image(own)?, at, laid, &mut Ends::default())?.map(closed_up);
+            across.fetch_add(1, Ordering::Relaxed);
+            let clearer =
+                self.line(sheets.image(own)?, at, laid, &mut Ends::default())?.map(|line| closed_up(line, |at| print_at(inks, own, at).count()));
             let as_good = |again: &ReadLine| {
                 let same = again.chars.iter().map(|c| c.0).eq(line.chars.iter().map(|c| c.0));
                 // Where a stroke stood between two words they may have been read as one, and a mark under it not at all.
@@ -292,13 +344,18 @@ impl PpOcr {
         })?;
         let mut lines: Vec<ReadLine> = lines.into_iter().flatten().collect();
         let mut other = again.into_inner();
-        // Only what comes across text is worth another look: a seal, or what crosses a line that was found.
-        let across = across.into_inner() || glance.is_some();
-        if across && missed(found, inks) {
-            let boxes = self.rows(sheets.image(0)?, inks.around(0..1, 0.0).as_ref(), 1.0)?;
+        // Rows that something crosses may have been no lines for the detector.
+        let lost = doubtful.iter().filter(|at| at.width() > 2.5 * at.height() && at.height() > 10.0 && crossed(inks, at, 0, false));
+        let lost = lost.flat_map(RotatedRect::corners).fold(None, |b: Option<[f32; 4]>, p| {
+            let [x0, y0, x1, y1] = b.unwrap_or([p.x, p.y, p.x, p.y]);
+            Some([x0.min(p.x), y0.min(p.y), x1.max(p.x), y1.max(p.y)])
+        });
+        if let Some(part) = lost {
+            let boxes = self.rows(sheets.image(0)?, Some(&level_box(part)), 1.0)?;
             other |= self.put_in(&mut lines, &boxes, sheets, 0)?;
         }
-        if across {
+        // What crosses may be text, too: a seal's, or a level watermark.
+        if glance.is_some() || lost.is_some() || across.into_inner() > 1 && inks.light.contains(&true) {
             let glance = glance.map_or_else(|| self.glance(sheets), Ok)?;
             for own in 1..sheets.images.len() {
                 let boxes: Vec<RotatedRect> = glance.iter().filter(|at| sheet_of(inks, at, 1) == Some(own)).copied().collect();
@@ -324,14 +381,14 @@ impl PpOcr {
             return Ok(false);
         }
         let mut any = false;
-        let clear = |line: &ReadLine| line.sure > CLEAR && line.chars.len() > 2 || line.sure > 95.0 && line.chars.len() == 2;
+        let clear = |line: &ReadLine| is_straight(line) && (line.sure > CLEAR && line.chars.len() > 2 || line.sure > 95.0 && line.chars.len() == 2);
         let read = self.lines(sheets.image(own)?, &boxes)?;
         for (at, line) in boxes.iter().zip(read) {
             let Some(line) = line.filter(clear) else { continue };
             let piece = |other: &ReadLine| directions::covered(&other.at, std::iter::once(at)) > 0.6 && sheet_of(inks, &other.at, 0) == Some(own);
             if said(&line) > lines.iter().filter(|other| piece(other)).map(said).sum() {
                 lines.retain(|other| !piece(other));
-                lines.push(closed_up(line));
+                lines.push(closed_up(line, |at| print_at(inks, own, at).count()));
                 any = true;
             }
         }
@@ -339,7 +396,8 @@ impl PpOcr {
     }
 
     fn rows(&self, image: &OcrImage, part: Option<&RotatedRect>, scale: f64) -> Result<Vec<RotatedRect>, OcrError> {
-        Ok(whole_rows(self.detect(image, part, scale)?.iter().map(upright).collect()))
+        let [found, _] = self.detect(image, part, scale)?;
+        Ok(whole_rows(found.iter().map(upright).collect()))
     }
 
     /// The lines on all sheets but the first together, seen from twice as far away, which takes a quarter of the time and shows
@@ -363,14 +421,22 @@ impl PpOcr {
         let Some(part) = sheets.inks.around(own..own + 1, 0.0) else { return Ok(seen) };
         let mut lines = seen;
         if slant(&lines).is_none() {
-            let near = self.rows(sheet, Some(&part), 1.0)?;
-            lines = self.with_large(sheet, &part, near)?;
+            // Large letters are seen as well from further away.
+            let half = self.rows(sheet, Some(&part), 0.5 * fitting(&part))?;
+            let half = half.iter().map(|at| between_rules(at, print_at(sheets.inks, own, at)));
+            lines = half.filter(|at| at.height() * 0.5 * fitting(&part) as f32 > 22.0).collect();
+            if let Some(rest) = sheets.inks.unread(own, &lines) {
+                let near = self.rows(sheet, Some(&rest), 1.0)?;
+                lines.retain(|at| directions::covered(at, near.iter()) < 0.5);
+                lines.extend(near);
+            }
+            lines = self.with_large(sheet, &part, lines)?;
         }
         let Some(falls) = slant(&lines) else { return Ok(lines) };
         let mut heights: Vec<f32> = lines.iter().map(RotatedRect::height).collect();
         heights.sort_by(f32::total_cmp);
         let small = heights.get(heights.len() / 4).copied().unwrap_or(0.0);
-        let near = self.rows(sheet, sheets.inks.around(own..own + 1, falls).as_ref(), f64::from(48.0 / small.max(1.0)).clamp(0.4, 1.0))?;
+        let near = self.rows(sheet, sheets.inks.around(own..own + 1, falls).as_ref(), f64::from(36.0 / small.max(1.0)).clamp(0.4, 1.0))?;
         let aside = |at: &RotatedRect| ((directions::falls(at) - falls + 45.0).rem_euclid(90.0) - 45.0).abs() > 8.0;
         let (other, alike): (Vec<_>, Vec<_>) = lines.into_iter().partition(|at| at.width() >= 3.0 * at.height() && aside(at));
         let mut lines: Vec<RotatedRect> = near.into_iter().filter(|at| directions::covered(at, other.iter()) < 0.5).collect();
@@ -397,17 +463,18 @@ impl PpOcr {
     }
 }
 
-/// Whether other ink crosses print of the first sheet where no line was found.
-fn missed(found: &[RotatedRect], inks: &Layers) -> bool {
-    let mut rest = inks.whose.clone();
-    found.iter().flat_map(|at| inks.pixels(at)).for_each(|i| rest[i] = NONE);
-    tangle(&rest, inks.width, 0) >= TANGLED
-}
-
 /// `line` with the words of square characters put together that a stroke taken off between them seems to part: a real space is
 /// wider.
-fn closed_up(mut line: ReadLine) -> ReadLine {
+fn closed_up(mut line: ReadLine, print: impl Fn(&RotatedRect) -> usize) -> ReadLine {
     let middles: Vec<(char, f32)> = line.chars.iter().map(|(c, _, [from, to])| (*c, 0.5 * (from + to))).collect();
+    // A gap that has print in it belongs to a character that was seen in part.
+    let printed = |before: usize| {
+        let (Some(a), Some(b)) = (line.chars.get(before), line.chars.get(before + 1)) else { return false };
+        let ([_, from], [to, _]) = (a.2, b.2);
+        let (up, wide, high) = (line.at.up_axis(), to - from, line.at.height());
+        let middle = directions::point(&line.at, 0.5 * (from + to) - 0.5 * line.at.width(), 0.0);
+        wide > 1.0 && print(&RotatedRect::new(middle, up, wide, 0.9 * high)) as f32 > 0.02 * high * high
+    };
     let mut apart: Vec<f32> = middles.windows(2).filter(|p| is_square(p[0].0) && is_square(p[1].0)).map(|p| p[1].1 - p[0].1).collect();
     apart.sort_by(f32::total_cmp);
     let Some(usual) = apart.get(apart.len() / 2).copied() else { return line };
@@ -415,7 +482,8 @@ fn closed_up(mut line: ReadLine) -> ReadLine {
     let mut at = 0usize;
     for word in line.line.words {
         let pair = at.checked_sub(1).and_then(|before| Some((middles.get(before)?, middles.get(at)?)));
-        let near = pair.is_some_and(|(a, b)| is_square(a.0) && is_square(b.0) && b.1 - a.1 < 1.45 * usual);
+        let near =
+            pair.is_some_and(|(a, b)| is_square(a.0) && is_square(b.0) && (b.1 - a.1 < 1.45 * usual || b.1 - a.1 < 1.9 * usual && printed(at - 1)));
         at += word.text.chars().count();
         match words.last_mut().filter(|_| near) {
             Some(last) => *last = one_word(last, &word),
@@ -504,20 +572,56 @@ mod tests {
         assert_eq!(between(&[1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1], 0, 10), 0);
     }
 
-    /// Four characters an em apart, a little more after the first and a space after the third.
+    fn read_line(chars: &[(char, f32)], words: Vec<Word>, [wide, high]: [f32; 2]) -> ReadLine {
+        ReadLine {
+            line: Line { words },
+            at: RotatedRect::new(PointF::from_yx(0.5 * high, 0.5 * wide), rten_imageproc::Vec2::from_yx(-1.0, 0.0), wide, high),
+            sure: 90.0,
+            chars: chars.iter().map(|(c, x)| (*c, 0.9, [x - 10.0, x + 10.0])).collect(),
+            copy: false,
+        }
+    }
+
+    /// Characters an em apart, a little more after the first and a space after the third, unless there is print in it.
     #[test]
     fn square_characters_a_little_apart_are_one_word() {
         let word = |text: &str, left: f32, right: f32| Word::new(text, [left, 0.0, right, 20.0], "ppocr").with_confidence(90.0);
         let chars = [('一', 10.0), ('二', 34.0), ('三', 54.0), ('四', 84.0), ('五', 104.0), ('六', 124.0)];
-        let line = ReadLine {
-            line: Line { words: vec![word("一", 0.0, 20.0), word("二三", 24.0, 64.0), word("四五六", 74.0, 134.0)] },
-            at: RotatedRect::new(PointF::from_yx(10.0, 67.0), rten_imageproc::Vec2::from_yx(-1.0, 0.0), 134.0, 20.0),
-            sure: 90.0,
-            chars: chars.map(|(c, x)| (c, 0.9, [x - 10.0, x + 10.0])).to_vec(),
-            copy: false,
-        };
-        let line = closed_up(line).line;
-        assert_eq!((line.text().as_str(), line.words[0].rect), ("一二三 四五六", [0.0, 0.0, 64.0, 20.0]));
+        let line = || read_line(&chars, vec![word("一", 0.0, 20.0), word("二三", 24.0, 64.0), word("四五六", 74.0, 134.0)], [134.0, 20.0]);
+        let empty = closed_up(line(), |_| 0).line;
+        assert_eq!((empty.text().as_str(), empty.words[0].rect), ("一二三 四五六", [0.0, 0.0, 64.0, 20.0]));
+        // The gap from 64 to 74.
+        let printed = closed_up(line(), |at| if (at.center().x - 69.0).abs() < 0.1 && (at.width() - 10.0).abs() < 0.1 { 40 } else { 0 });
+        assert_eq!(printed.line.text(), "一二三四五六");
+    }
+
+    /// The box of a cell comes to its text, whichever way it lies; one without rules stays as it is.
+    #[test]
+    fn the_box_of_a_cell_is_cut_at_its_rules() {
+        for falls in [0.0, 30.0, 90.0] {
+            let box_of = |high: f32| {
+                directions::laid(&RotatedRect::new(PointF::from_yx(200.0, 300.0), rten_imageproc::Vec2::from_yx(-1.0, 0.0), 80.0, high), falls)
+            };
+            let at = box_of(96.0);
+            // Text from 10 above the middle to 14 below it, half as dense as a rule, and rules 45 above and 47 below.
+            let text = (-10..14).flat_map(|v| (-15..15).map(move |u| (2.0 * u as f32, v as f32)));
+            let rules = [-45.0, 45.0, 46.0].into_iter().flat_map(|v| (-40..40).map(move |u| (u as f32, v)));
+            let places =
+                |all: &mut dyn Iterator<Item = (f32, f32)>| -> Vec<PointF> { all.map(|(u, v)| directions::point(&at, u + 0.5, v + 0.5)).collect() };
+            let cut = between_rules(&at, places(&mut text.clone().chain(rules)).into_iter());
+            let middle = directions::point(&at, 0.0, 2.0);
+            assert!((cut.height() - 32.6).abs() < 2.5 && (cut.width() - 80.0).abs() < 0.1, "{falls}: {cut:?}");
+            assert!((cut.center().x - middle.x).hypot(cut.center().y - middle.y) < 1.5, "{falls}: {cut:?}");
+            assert_eq!(between_rules(&at, places(&mut text.clone()).into_iter()), at, "{falls}");
+        }
+    }
+
+    /// The box around characters that stand along an arc is too high for them.
+    #[test]
+    fn what_stands_around_a_seal_is_no_line() {
+        let chars: Vec<(char, f32)> = "一二三四五六".chars().zip([10.0, 60.0, 110.0, 160.0, 210.0, 260.0]).collect();
+        assert!(is_straight(&read_line(&chars, Vec::new(), [310.0, 56.0])));
+        assert!(!is_straight(&read_line(&chars, Vec::new(), [310.0, 160.0])));
     }
 
     /// Every row under a grey watermark that climbs across all of them is read as without it, and after the text each copy of

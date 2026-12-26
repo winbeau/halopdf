@@ -48,7 +48,6 @@ impl Layers {
     /// Where the ink of the sheets `own` is: the box around it that falls by `falls` degrees, with room for a line to be seen as
     /// one also from further away.
     pub(crate) fn around(&self, own: std::ops::Range<usize>, falls: f32) -> Option<RotatedRect> {
-        const ROOM: f32 = 64.0;
         let (sin, cos) = falls.to_radians().sin_cos();
         let mut b = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
         for (y, row) in self.whose.chunks_exact(self.width).enumerate() {
@@ -63,6 +62,67 @@ impl Layers {
         let (u, v) = (0.5 * (b[0] + b[2]), 0.5 * (b[1] + b[3]));
         let centre = PointF::from_yx(u * sin + v * cos, u * cos - v * sin);
         (b[0] < b[2]).then(|| RotatedRect::new(centre, Vec2::from_yx(-cos, sin), b[2] - b[0] + 2.0 * ROOM, b[3] - b[1] + 2.0 * ROOM))
+    }
+
+    /// The box around what may be letters of sheet `own` outside `lines`, when there are more than a few.
+    pub(crate) fn unread(&self, own: usize, lines: &[RotatedRect]) -> Option<RotatedRect> {
+        let mut rest: Vec<u8> = self.whose.iter().map(|v| u8::from(usize::from(*v) == own)).collect();
+        lines.iter().flat_map(|at| self.pixels(at)).for_each(|i| rest[i] = 0);
+        let pieces = Pieces::of(&rest, self.width, 0).boxes;
+        let size = |p: &[u32; 4]| (p[2] - p[0], p[3] - p[1]);
+        let mut letters: Vec<[u32; 4]> = pieces
+            .iter()
+            .copied()
+            .filter(|p| {
+                let (w, h) = size(p);
+                (7..=90).contains(&h) && 5 * w > h && w <= 4 * h
+            })
+            .collect();
+        letters.sort_unstable_by_key(|p| p[1]);
+        // Letters have others beside them, about as high.
+        let middle = |p: &[u32; 4]| [0.5 * (p[0] + p[2]) as f32, 0.5 * (p[1] + p[3]) as f32];
+        let beside = |i: usize| {
+            let (own, high) = (middle(&letters[i]), size(&letters[i]).1 as f32);
+            let near = letters[i..].iter().skip(1).chain(letters[..i].iter().rev()).take(200);
+            let alike = |p: &&[u32; 4]| {
+                let other = middle(p);
+                (0.6..1.7).contains(&(size(p).1 as f32 / high)) && (own[0] - other[0]).hypot(own[1] - other[1]) < 2.0 * high
+            };
+            near.filter(alike).count() > 1
+        };
+        let letters = (0..letters.len()).filter(|i| beside(*i)).map(|i| letters[i]);
+        let (count, b) =
+            letters.fold((0, [u32::MAX, u32::MAX, 0, 0]), |(n, b), p| (n + 1, [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[2]), b[3].max(p[3])]));
+        if count < 4 {
+            return None;
+        }
+        // The rest of their lines, where letters hang together, and the lines it would cut through.
+        let mut b = b.map(|v| v as f32);
+        let mut others: Vec<([f32; 4], f32)> = pieces
+            .iter()
+            .filter(|p| (3..=90).contains(&size(p).1) && size(p).0 <= 20 * size(p).1)
+            .map(|p| (p.map(|v| v as f32), 2.0 * (b[3] - b[1]).min(size(p).1.max(12) as f32)))
+            .collect();
+        others.extend(lines.iter().map(|at| {
+            let c = at.corners();
+            let of = |v: fn(&PointF) -> f32, pick: fn(f32, f32) -> f32| c.iter().map(v).reduce(pick).unwrap_or(0.0);
+            ([of(|p| p.x, f32::min), of(|p| p.y, f32::min), of(|p| p.x, f32::max), of(|p| p.y, f32::max)], ROOM)
+        }));
+        // Each round may bring in what is beside the last; a page of specks has no end of them.
+        for _ in 0..100 {
+            let count = others.len();
+            others.retain(|(p, near)| {
+                let beside = p[0] < b[2] + near && p[2] > b[0] - near && p[1] < b[3] + near && p[3] > b[1] - near;
+                if beside {
+                    b = [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[2]), b[3].max(p[3])];
+                }
+                !beside
+            });
+            if others.len() == count {
+                break;
+            }
+        }
+        Some(level_box(b))
     }
 
     /// Whether the strokes of sheet `own` stand askew, as those of slanted letters do: few of their edges go straight up.
@@ -155,22 +215,48 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
         let levels = core.iter().filter(|i| hue_of(around(&dark, **i, w), &hues).is_none()).map(|i| dark[*i as usize]);
         share_from_top(levels.map(|d| d[0].min(d[1]).min(d[2])), 0.02)
     };
-    // The colour of each pixel's ink and how much there is of it.
-    let much: Vec<(u8, u8)> = dark
+    // How dark a colour is where it is lightest, against where it is darkest: of two inks one over the other, that leaves what is black.
+    let shares: Vec<f32> = (0..hues.len())
+        .map(|hue| {
+            let own = core.iter().map(|i| (dark[*i as usize], around(&dark, *i, w))).filter(|(_, mean)| hue_of(*mean, &hues) == Some(hue));
+            let ends = own.map(|(d, _)| (d[0].min(d[1]).min(d[2]), d[0].max(d[1]).max(d[2])));
+            let share = |(least, most): (u8, u8)| (255.0 * f32::from(least) / f32::from(most.max(1))) as u8;
+            share_from_top(ends.filter(|(least, _)| f32::from(*least) <= BLACK * depth).map(share), 0.25) / 255.0
+        })
+        .collect();
+    // The colour of each pixel's ink and how much there is of it, and how much of it may be black under a colour.
+    let mut under = vec![0.0f32; dark.len()];
+    let mut much: Vec<(u8, u8)> = dark
         .iter()
         .zip(&most)
-        .map(|(d, most)| {
+        .zip(&mut under)
+        .map(|((d, most), under)| {
             let least = d[0].min(d[1]).min(d[2]);
             if *most <= faint {
                 return (NONE, 0);
             }
             // Black stays black under any ink that is seen through.
-            if f32::from(least) > 0.55 * depth {
+            if f32::from(least) > BLACK * depth {
                 return (0, least);
             }
-            hue_of(d.map(f32::from), &hues).map_or((0, least.max(faint)), |hue| (hue as u8 + 1, *most))
+            let Some(hue) = hue_of(d.map(f32::from), &hues) else { return (0, least.max(faint)) };
+            let share = shares[hue].min(0.8);
+            *under = (f32::from(least) - share * f32::from(*most)) / (1.0 - share);
+            (hue as u8 + 1, *most)
         })
         .collect();
+    if !hues.is_empty() {
+        // Faint black amid a colour looks like the colour's edge.
+        let coloured = |i: usize| much[i].0 != 0 && much[i].0 != NONE;
+        for (i, under) in under.iter_mut().enumerate().filter(|(i, _)| much[*i].0 == 0) {
+            let (x, y) = (i % w, i / w);
+            let mut near = (y.saturating_sub(2)..(y + 3).min(h)).flat_map(|y| (x.saturating_sub(2)..(x + 3).min(w)).map(move |x| y * w + x));
+            if near.any(coloured) {
+                *under = f32::from(much[i].1);
+            }
+        }
+        go_on(&mut much, &mut under, w, depth);
+    }
     let pieces = Pieces::of(&most, w, faint);
     let mut inks: Vec<Ink> = Vec::new();
     // Of each colour, which ink its dark print is and its light print, and how dark the light print gets.
@@ -193,6 +279,9 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
         .iter()
         .map(|(family, much)| index.get(*family as usize).map_or(NONE, |(own, cut)| own[usize::from(*much <= *cut && own[1] != NONE)]))
         .collect();
+    if index[0].0[0] != NONE {
+        strokes_in_colour(&mut whose, &inks, w, index[0].0[0]);
+    }
     thin_strokes(&mut whose, &much, &inks, w);
     edges(&mut whose, &much, &inks, w);
     let touching = touching(&whose, &core, w, inks.len());
@@ -200,14 +289,14 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
         return None;
     }
     // The darkest first; each goes on the first sheet that has nothing it touches.
-    let mut order: Vec<usize> = (0..inks.len()).collect();
+    let mut order: Vec<usize> = (0..inks.len()).filter(|own| touching[*own][*own] > 0).collect();
     order.sort_by(|a, b| {
         (inks[*a].light, inks[*a].family != 0).cmp(&(inks[*b].light, inks[*b].family != 0)).then(inks[*b].level.total_cmp(&inks[*a].level))
     });
     let mut sheets: Vec<Vec<usize>> = Vec::new();
     for own in order {
         // Light print that touches another all over is the same print, in a colour that isn't even.
-        let one = |other: usize| inks[own].light && 8 * touching[own][other] > touching[own][own].min(touching[other][other]);
+        let one = |other: usize| inks[own].light && 10 * touching[own][other] > touching[own][own].min(touching[other][other]);
         let free = |other: &usize| inks[own].light == inks[*other].light && (touching[own][*other] < TOUCHES || one(*other));
         match sheets.iter_mut().find(|sheet| sheet.iter().all(free)) {
             Some(sheet) => sheet.push(own),
@@ -229,6 +318,62 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
     let light = sheets.iter().map(|sheet| sheet.iter().all(|i| inks[*i].light)).collect();
     let print = whose.iter().zip(&much).map(|(ink, (_, much))| (*ink, *much)).collect();
     Some(Layers { light, whose: on_sheets(&sheets), width: w, panels: sheets.len() < all, inks, sheets, print })
+}
+
+/// So much of the darkest black is black whatever else is there.
+const BLACK: f32 = 0.55;
+
+/// Let print that is surely black, for `depth` as black gets, go on where some is `under` a colour or amid it, as thin strokes do:
+/// there is `much` ink of the colour and little of the black.
+fn go_on(much: &mut [(u8, u8)], under: &mut [f32], w: usize, depth: f32) {
+    let sure = |i: &usize| under[*i] > 0.4 * depth || much[*i].0 == 0 && f32::from(much[*i].1) > BLACK * depth;
+    let mut from: Vec<usize> = (0..much.len()).filter(sure).collect();
+    while let Some(i) = from.pop() {
+        if under[i] > 0.25 * depth {
+            much[i] = (0, much[i].1.max((0.75 * depth) as u8));
+            under[i] = 0.0;
+        }
+        let (x, y) = (i % w, i / w);
+        for y in y.saturating_sub(1)..(y + 2).min(much.len() / w) {
+            from.extend((x.saturating_sub(1)..(x + 2).min(w)).map(|x| y * w + x).filter(|i| under[*i] > 0.25 * depth));
+        }
+    }
+}
+
+/// Black strokes across light print of a colour look like dark print of that colour where they are thin: a scan has its colours
+/// blurred. Give such ink, little of it and all beside black, to `black`.
+fn strokes_in_colour(whose: &mut [u8], inks: &[Ink], w: usize, black: u8) {
+    const REACH: usize = 3;
+    let mut count = vec![0usize; inks.len()];
+    for own in whose.iter() {
+        if let Some(n) = count.get_mut(usize::from(*own)) {
+            *n += 1;
+        }
+    }
+    for own in (0..inks.len()).filter(|own| inks[*own].family != 0 && !inks[*own].light) {
+        let light = (0..inks.len()).find(|light| inks[*light].family == inks[own].family && inks[*light].light);
+        if light.is_none_or(|light| 4 * count[own] > count[light]) {
+            continue;
+        }
+        let of: Vec<usize> = (0..whose.len()).filter(|i| usize::from(whose[*i]) == own).collect();
+        let beside = |i: &&usize| {
+            let (x, up, down) = (**i % w, (**i).checked_sub(REACH * w), **i + REACH * w);
+            let row = **i - x.min(REACH)..=**i + REACH.min(w - 1 - x);
+            row.chain(up).chain([down]).any(|k| whose.get(k) == Some(&black))
+        };
+        if 2 * of.iter().filter(beside).count() > of.len() {
+            of.iter().for_each(|i| whose[*i] = black);
+        }
+    }
+}
+
+/// How much room a line needs around it to be seen as one, also from further away (pixels).
+const ROOM: f32 = 64.0;
+
+/// The level box from left and top to right and bottom, with [`ROOM`] around it.
+pub(crate) fn level_box([left, top, right, bottom]: [f32; 4]) -> RotatedRect {
+    let centre = PointF::from_yx(0.5 * (top + bottom), 0.5 * (left + right));
+    RotatedRect::new(centre, Vec2::from_yx(-1.0, 0.0), right - left + 2.0 * ROOM, bottom - top + 2.0 * ROOM)
 }
 
 /// How dark each pixel of `image` is against the paper around it.
@@ -754,11 +899,48 @@ mod tests {
             let [rows, bar] = [0, 1].map(|own| inks.image(own).unwrap());
             assert!(inks.leans(1) && !inks.leans(0), "{colour:?}");
             let (own, wanted) = (ink(&rows, [60, 40], [420, 230]), ink(&alone, [60, 40], [420, 230]));
-            // The faintest edges are left out.
-            assert!((own - wanted).abs() < 0.25 * wanted, "{colour:?}: the text's ink {own:.1}, alone {wanted:.1}");
+            // The faintest edges are left out, and what is as light as the bar.
+            assert!((own - wanted).abs() < if light { 0.25 } else { 0.12 } * wanted, "{colour:?}: the text's ink {own:.1}, alone {wanted:.1}");
             // To the right of the rows there is only the bar.
             assert!(ink(&rows, [480, 0], [690, 40]) < 1.0 && ink(&bar, [60, 40], [110, 120]) < 1.0, "{colour:?}");
             assert!(ink(&bar, [60, 0], [690, 300]) > 5.0, "{colour:?}");
+        }
+    }
+
+    /// `page` as a scan has it: its colours in squares of `side` pixels, how dark it is in each pixel.
+    fn with_blurred_colours(page: &OcrImage, side: usize) -> OcrImage {
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let at = |x: usize, y: usize| [0, 1, 2].map(|c| f32::from(page.rgba()[4 * (y * w + x) + c]));
+        let grey = |p: [f32; 3]| 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+        let mut out = vec![255u8; 4 * w * h];
+        for (x0, y0) in (0..h).step_by(side).flat_map(|y| (0..w).step_by(side).map(move |x| (x, y))) {
+            let places: Vec<(usize, usize)> = (y0..(y0 + side).min(h)).flat_map(|y| (x0..(x0 + side).min(w)).map(move |x| (x, y))).collect();
+            let mean = [0, 1, 2].map(|c| places.iter().map(|(x, y)| at(*x, *y)[c] - grey(at(*x, *y))).sum::<f32>() / places.len() as f32);
+            for (x, y) in places {
+                (0..3).for_each(|c| out[4 * (y * w + x) + c] = (grey(at(x, y)) + mean[c]).clamp(0.0, 255.0) as u8);
+            }
+        }
+        OcrImage::new(w as u32, h as u32, out).unwrap()
+    }
+
+    /// Thin black strokes that light print of a colour crosses are the text's, though the scan has blurred the colour into them.
+    #[test]
+    fn thin_black_strokes_amid_a_colour_stay_with_the_text() {
+        let text = || {
+            let mut page = Page::new(700, 360);
+            (0..7).for_each(|row| _ = page.set("ooo eee ooo eee ooo eee ooo", [60.0, 60.0 + 40.0 * f64::from(row)], 0.0, 26.0, BLACK, 1.0));
+            page
+        };
+        for colour in [[255, 176, 176], [178, 188, 255]] {
+            for side in [1, 4] {
+                let mut page = text();
+                (0..3).for_each(|k| _ = page.set("————", [60.0 + 90.0 * f64::from(k), 330.0], -35.0, 130.0, colour, 1.0));
+                let inks = layers(&with_blurred_colours(&page.image(), side)).unwrap_or_else(|| panic!("{colour:?}, {side}: no layers"));
+                assert_eq!(inks.light.len(), 2, "{colour:?}, {side}");
+                let around = ([50, 30], [440, 320]);
+                let (own, wanted) = (ink(&inks.image(0).unwrap(), around.0, around.1), ink(&text().image(), around.0, around.1));
+                assert!((own - wanted).abs() < 0.2 * wanted, "{colour:?}, {side}: the text's ink {own:.1}, alone {wanted:.1}");
+            }
         }
     }
 
