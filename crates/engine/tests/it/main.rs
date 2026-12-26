@@ -61,6 +61,7 @@ mod save;
 mod seals;
 mod shrunk_pages;
 mod signed_page_copies;
+mod slanted_scan;
 mod slanted_text;
 mod suggest_outline;
 mod text_box_fill;

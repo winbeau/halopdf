@@ -60,7 +60,7 @@ impl PpOcr {
         let mut slanted = false;
         for (own, sheet) in inks.images.iter().enumerate().skip(1) {
             let glance = self.glance(sheet)?;
-            for (at, laid) in glance.lines.iter().zip(directions::settled(&glance.lines)) {
+            for (at, laid) in glance.lines.iter().zip(directions::settled(sheet, &glance.lines)) {
                 if slanted || laid.is_none() || !Held::of(inks, at, own).crossed() {
                     continue;
                 }
@@ -88,7 +88,7 @@ impl PpOcr {
                 }
             };
             let mut read = Vec::new();
-            for (at, laid) in boxes.iter().zip(directions::settled(&boxes)) {
+            for (at, laid) in boxes.iter().zip(directions::settled(sheet, &boxes)) {
                 let Some(line) = self.line(sheet, at, laid, &mut ends)?.filter(|l| l.sure > TEXT) else { continue };
                 // What is left of dark print's thin strokes lies as that does, and under it.
                 let remains = inks.light[own] && {
@@ -99,7 +99,10 @@ impl PpOcr {
                     read.push(line);
                 }
             }
-            let read = compared(read, inks, own as u8);
+            // Of level text a word that is there twice is no mark.
+            let slanted = |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
+            let (slanted, level): (Vec<_>, Vec<_>) = read.into_iter().partition(slanted);
+            let read: Vec<ReadLine> = level.into_iter().chain(compared(slanted, inks, own as u8)).collect();
             read.iter().for_each(|line| told[own].take(&line.at));
             lines.extend(read);
         }
@@ -108,7 +111,7 @@ impl PpOcr {
             2 * taken >= all
         };
         let rest: Vec<RotatedRect> = found.into_iter().filter(|at| !known(at)).collect();
-        for (at, laid) in rest.iter().zip(directions::settled(&rest)) {
+        for (at, laid) in rest.iter().zip(directions::settled(image, &rest)) {
             lines.extend(self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > TEXT));
         }
         Ok(arranged(lines))
@@ -119,7 +122,7 @@ impl PpOcr {
     fn mended(&self, image: &OcrImage, found: &[RotatedRect], inks: &Layers, others: &[Glance]) -> Result<Vec<Line>, OcrError> {
         let mut ends = Ends::default();
         let mut lines = Vec::with_capacity(found.len());
-        for (at, laid) in found.iter().zip(directions::settled(found)) {
+        for (at, laid) in found.iter().zip(directions::settled(image, found)) {
             let Some(line) = self.line(image, at, laid, &mut ends)? else { continue };
             let sheets = inks.images.iter().enumerate().map(|(own, sheet)| (Held::of(inks, &line.at, own), sheet));
             let own = sheets.max_by_key(|(held, _)| held.own).filter(|(held, _)| line.sure < 97.0 && held.crossed());
@@ -152,7 +155,7 @@ impl PpOcr {
     /// Put the lines in `boxes` of sheet `own` that other ink crosses among `lines`, in the place of the pieces of them.
     fn put_in(&self, lines: &mut Vec<ReadLine>, boxes: &[RotatedRect], inks: &Layers, own: usize, ends: &mut Ends) -> Result<(), OcrError> {
         let said = |line: &ReadLine| line.sure * line.chars.len() as f32;
-        for (at, laid) in boxes.iter().zip(directions::settled(boxes)) {
+        for (at, laid) in boxes.iter().zip(directions::settled(&inks.images[own], boxes)) {
             // Found as well as this, or as a part of a longer one.
             let whole = lines.iter().any(|line| directions::covered(at, std::iter::once(&line.at)) > 0.7);
             if whole || !Held::of(inks, at, own).crossed() {
@@ -218,4 +221,107 @@ impl PpOcr {
 /// The way most of `lines` fall, when they are slanted.
 fn slant(lines: &[RotatedRect]) -> Option<f32> {
     directions::directions(lines).into_iter().next().filter(|falls| falls.abs() > 5.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Word;
+    use crate::tests::test_image::Page;
+
+    const BLACK: [u8; 3] = [20, 20, 24];
+    const TEXT: [&str; 5] = [
+        "The meeting starts at nine in the large hall",
+        "Bring the signed papers and a second copy",
+        "Rooms are on the third floor behind the stairs",
+        "Lunch is served from twelve until half past one",
+        "The last train to the city leaves at seven",
+    ];
+
+    fn page() -> Page {
+        let mut page = Page::new(1200, 640);
+        TEXT.iter().enumerate().for_each(|(i, text)| _ = page.set(text, [90.0, 120.0 + 105.0 * i as f64], 0.0, 40.0, BLACK, 1.0));
+        page
+    }
+
+    fn read(page: &Page) -> Vec<Line> {
+        PpOcr::find().unwrap().recognize(&page.image()).unwrap()
+    }
+
+    fn falls(word: &Word) -> f64 {
+        let along = word.at().along;
+        along[1].atan2(along[0]).to_degrees()
+    }
+
+    /// Whether `line` lies as `at` does: within a degree, and its middle within a quarter of its height across.
+    fn lies(line: &Line, at: &crate::Tilted) -> bool {
+        line.words.iter().all(|word| {
+            let middle = at.own(word.at().centre());
+            at.degrees_to(&word.at()).abs() < 1.0 && (middle[1] - 0.5 * at.size[1]).abs() < 0.25 * at.size[1] && (0.0..at.size[0]).contains(&middle[0])
+        })
+    }
+
+    /// Every row under a grey watermark that climbs across all of them is read as without it, and after the text each copy of
+    /// the watermark, along its slant; one that runs off the page says what is on it.
+    #[test]
+    fn text_and_the_watermark_that_crosses_it_are_read_apart() {
+        let mut page = page();
+        let places = [[60.0, 420.0], [430.0, 470.0], [800.0, 520.0], [250.0, 640.0], [620.0, 690.0], [180.0, 180.0], [560.0, 230.0], [900.0, 260.0]];
+        let marks: Vec<_> = places.iter().map(|at| page.set("SAMPLE 2026", *at, -35.0, 52.0, [120, 120, 126], 1.0)).collect();
+        let lines = read(&page);
+        let texts: Vec<String> = lines.iter().map(Line::text).collect();
+        assert_eq!(texts[..5], TEXT, "{texts:?}");
+        assert!(lines[..5].iter().flat_map(|l| &l.words).all(|w| w.tilt.is_none()));
+        for mark in &marks {
+            let own = lines[5..].iter().find(|line| lies(line, mark)).unwrap_or_else(|| panic!("no line at {mark:?}: {texts:?}"));
+            let inside = mark.corners().iter().all(|[x, y]| (0.0..1200.0).contains(x) && (0.0..640.0).contains(y));
+            assert!(if inside { own.text() == "SAMPLE 2026" } else { "SAMPLE 2026".contains(&own.text()) }, "{texts:?}");
+        }
+        assert!(lines.iter().flat_map(|l| &l.words).all(|w| w.confidence.is_some()));
+    }
+
+    /// The copies of a watermark may be numbered: a figure that is seen is not made that of another copy.
+    #[test]
+    fn a_number_that_is_another_in_each_copy_stays() {
+        let mut page = page();
+        for i in 0..6 {
+            page.set(&format!("COPY NO {}", 341 + 17 * i), [60.0 + 370.0 * f64::from(i % 3), 330.0 + 280.0 * f64::from(i / 3)], -30.0, 50.0, [130, 130, 134], 1.0);
+        }
+        let texts: Vec<String> = read(&page).iter().map(Line::text).collect();
+        assert_eq!(texts[..5], TEXT, "{texts:?}");
+        let marks: std::collections::BTreeSet<&str> = texts[5..].iter().map(String::as_str).filter(|t| t.len() > 8).collect();
+        assert_eq!(marks.into_iter().collect::<Vec<_>>(), ["COPY NO 341", "COPY NO 358", "COPY NO 375", "COPY NO 392", "COPY NO 409", "COPY NO 426"]);
+    }
+
+    /// A watermark in colour, seen through, and one word so large that it crosses all rows.
+    #[test]
+    fn coloured_and_very_large_watermarks_are_read_too() {
+        let mut page = page();
+        page.set("DRAFT", [230.0, 610.0], -30.0, 290.0, [230, 90, 90], 0.6);
+        let lines = read(&page);
+        let texts: Vec<String> = lines.iter().map(Line::text).collect();
+        assert_eq!(texts, [&TEXT[..], &["DRAFT"]].concat());
+        assert!((falls(&lines[5].words[0]) + 30.0).abs() < 1.0, "{:?}", lines[5]);
+    }
+
+    /// A red ring over two rows, as a seal's: they are read as without it, and nothing is made of the ring.
+    #[test]
+    fn rows_a_seal_was_pressed_on_are_read() {
+        let mut page = page();
+        page.ring([700.0, 290.0], 130.0, 12.0, [214, 40, 44]);
+        let lines = read(&page);
+        assert_eq!(lines.iter().map(Line::text).collect::<Vec<_>>(), TEXT);
+        assert!(lines.iter().flat_map(|l| &l.words).all(|w| w.tilt.is_none()));
+    }
+
+    /// Other colours and lighter print beside the text don't make it a page of several inks, and nothing is read but once.
+    #[test]
+    fn inks_that_do_not_cross_are_no_layers() {
+        let mut page = page();
+        page.set("A heading in blue", [90.0, 60.0], 0.0, 34.0, [40, 70, 200], 1.0);
+        page.set("and a remark in grey below", [600.0, 610.0], 0.0, 30.0, [150, 150, 150], 1.0);
+        assert!(crate::layers::layers(&page.image()).is_none());
+        let texts: Vec<String> = read(&page).iter().map(Line::text).collect();
+        assert_eq!(texts, [&["A heading in blue"], &TEXT[..], &["and a remark in grey below"]].concat());
+    }
 }

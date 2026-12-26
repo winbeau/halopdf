@@ -10,6 +10,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use halopdf_geom::Tilted;
 use halopdf_render::text::TextFilter;
 use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
@@ -186,6 +187,19 @@ fn covered(word: [f32; 4], text: &[[f32; 4]]) -> f32 {
     let inside: f32 =
         text.iter().map(|g| area([word[0].max(g[0]), word[1].max(g[1]), word[2].min(g[2]), word[3].min(g[3])])).filter(|a| a.is_finite()).sum();
     (inside / total).min(1.0)
+}
+
+/// [`covered`] for a word that isn't level, whose box `at` is in the picture: how many of the places all over it are in the `text`
+/// boxes once `to_view` has taken them to the page. The upright box around it would take in the text beside it.
+fn covered_along(at: &Tilted, to_view: impl Fn([f64; 2]) -> [f32; 2], text: &[[f32; 4]]) -> f32 {
+    const PLACES: [usize; 2] = [24, 5];
+    let share = |k: usize, of: usize| (k as f64 + 0.5) / of as f64;
+    let places = (0..PLACES[0] * PLACES[1]).map(|k| {
+        let own = [share(k % PLACES[0], PLACES[0]) * at.size[0], share(k / PLACES[0], PLACES[1]) * at.size[1]];
+        to_view(at.point(own))
+    });
+    let inside = places.filter(|[x, y]| text.iter().any(|g| (g[0]..=g[2]).contains(x) && (g[1]..=g[3]).contains(y)));
+    inside.count() as f32 / (PLACES[0] * PLACES[1]) as f32
 }
 
 impl Default for OcrSettings {
@@ -858,18 +872,19 @@ impl OcrShot {
         // Validate recognition geometry and compare against existing text in view space,
         // undoing preprocessing and region offsets before testing overlap.
         let (fresh, already): (Vec<_>, Vec<_>) = outcome.lines.iter().flat_map(|l| &l.words).filter(|w| box_writable(w)).partition(|w| {
-            let [l, t, r, b] = w.rect;
+            let to_view = |x: f64, y: f64| {
+                let (x, y) = inverse.apply(x, y);
+                [(x as f32 + offset[0]) / scale, (y as f32 + offset[1]) / scale]
+            };
+            if let Some(at) = w.tilt {
+                return covered_along(&at, |[x, y]| to_view(x, y), &self.existing) < ALREADY_ON_PAGE;
+            }
+            let [l, t, r, b] = w.rect.map(f64::from);
             let bounds = [(l, t), (r, t), (r, b), (l, b)].into_iter().fold(
                 [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
-                |mut bounds, (x, y)| {
-                    let (x, y) = inverse.apply(f64::from(x), f64::from(y));
-                    let x = (x as f32 + offset[0]) / scale;
-                    let y = (y as f32 + offset[1]) / scale;
-                    bounds[0] = bounds[0].min(x);
-                    bounds[1] = bounds[1].min(y);
-                    bounds[2] = bounds[2].max(x);
-                    bounds[3] = bounds[3].max(y);
-                    bounds
+                |bounds: [f32; 4], (x, y)| {
+                    let [x, y] = to_view(x, y);
+                    [bounds[0].min(x), bounds[1].min(y), bounds[2].max(x), bounds[3].max(y)]
                 },
             );
             covered(bounds, &self.existing) < ALREADY_ON_PAGE

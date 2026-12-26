@@ -5,7 +5,7 @@
 //! surviving word is named `"ROVER"`; secondary words nothing claimed are appended, keeping
 //! their own engine's name.
 
-use crate::{Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Word};
+use crate::{Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Tilted, Word};
 
 /// How the chosen engines combine. The default is [`MergeStrategy::PrimaryOnly`] with the
 /// default engine.
@@ -66,6 +66,38 @@ pub fn iou(a: &[f32; 4], b: &[f32; 4]) -> f64 {
     inter / union
 }
 
+/// How much two words lie over each other: [`iou`] of their boxes, along the text of each when it is slanted.
+fn over(a: &Word, b: &Word) -> f64 {
+    if a.tilt.is_none() && b.tilt.is_none() {
+        return iou(&a.rect, &b.rect);
+    }
+    let (shared, areas) = (shared(&a.at(), &b.at()), [a, b].map(|w| w.at().size[0] * w.at().size[1]));
+    let all = areas[0] + areas[1] - shared;
+    if all > 0.0 { shared / all } else { 0.0 }
+}
+
+/// The area two boxes share, whichever way each lies.
+fn shared(a: &Tilted, b: &Tilted) -> f64 {
+    // `b` in the coordinates of `a`, cut at each side of it.
+    let mut points: Vec<[f64; 2]> = b.corners().map(|p| a.own(p)).to_vec();
+    for (axis, limit, sign) in [(0, 0.0, 1.0), (0, a.size[0], -1.0), (1, 0.0, 1.0), (1, a.size[1], -1.0)] {
+        let inside = |p: &[f64; 2]| sign * (p[axis] - limit);
+        let next = points.iter().cycle().skip(1);
+        points = points
+            .iter()
+            .zip(next)
+            .flat_map(|(p, q)| {
+                let (from, to) = (inside(p), inside(q));
+                let cut = (from * to < 0.0).then(|| [0, 1].map(|i| p[i] + (q[i] - p[i]) * from / (from - to)));
+                (from >= 0.0).then_some(*p).into_iter().chain(cut)
+            })
+            .collect();
+    }
+    let turns = points.iter().zip(points.iter().cycle().skip(1)).map(|(p, q)| p[0] * q[1] - q[0] * p[1]);
+    let area = 0.5 * turns.sum::<f64>().abs();
+    if area.is_finite() { area } else { 0.0 }
+}
+
 /// The most primary×secondary word comparisons one ROVER merge will attempt. Known limit: a
 /// merge over this cap is skipped — the primary reading stands alone, and the skip is noted,
 /// never silent — so two enormous readings cannot turn the merge into quadratic work without
@@ -122,7 +154,7 @@ pub fn rover_merge(primary: Vec<Line>, secondary: Vec<Line>, secondary_id: &str)
             for (li, words) in unused.iter().enumerate() {
                 for (wi, slot) in words.iter().enumerate() {
                     let Some(w) = slot else { continue };
-                    let score = iou(&word.rect, &w.rect);
+                    let score = over(word, w);
                     if score >= 0.5 && best.is_none_or(|(b, _, _)| score > b) {
                         best = Some((score, li, wi));
                     }
@@ -132,7 +164,9 @@ pub fn rover_merge(primary: Vec<Line>, secondary: Vec<Line>, secondary_id: &str)
             let claimed = unused.get_mut(li).and_then(|l| l.get_mut(wi)).and_then(|slot| slot.take());
             let Some(claim) = claimed else { continue };
             if higher(claim.confidence, word.confidence) {
-                *word = Word { source: "ROVER".into(), ..claim };
+                // One that knows no slant doesn't know where a slanted word is.
+                let (rect, tilt) = if claim.tilt.is_none() && word.tilt.is_some() { (word.rect, word.tilt) } else { (claim.rect, claim.tilt) };
+                *word = Word { source: "ROVER".into(), rect, tilt, ..claim };
             } else {
                 // Tie (or the primary wins): keep the primary's text, box and confidence, but
                 // record that this reading is the engines' agreed one.
@@ -142,11 +176,20 @@ pub fn rover_merge(primary: Vec<Line>, secondary: Vec<Line>, secondary_id: &str)
     }
     // Append the secondary words nothing claimed, line by line, under their engine's name
     // (`secondary_id` backfills words that name no source of their own).
+    let slanted: Vec<Tilted> = primary.iter().flat_map(|l| &l.words).filter_map(|w| w.tilt).collect();
+    let on_slanted = |w: &Word| {
+        let (at, area) = (w.at(), |at: &Tilted| at.size[0] * at.size[1]);
+        let on: Vec<(f64, f64)> = slanted.iter().map(|other| (shared(&at, other), area(other))).collect();
+        // Most of it, or upright around one.
+        let around = on.iter().any(|(both, other)| *both > 0.8 * other && area(&at) < 5.0 * other);
+        w.tilt.is_none() && (around || on.iter().map(|(both, _)| both).sum::<f64>() > 0.5 * area(&at))
+    };
     let mut merged = primary;
     for line in unused {
         let words: Vec<Word> = line
             .into_iter()
             .flatten()
+            .filter(|w| !on_slanted(w))
             .map(|mut w| {
                 if w.source.is_empty() {
                     w.source = secondary_id.into();
@@ -312,6 +355,32 @@ mod tests {
         assert_eq!(iou(&a, &[f32::NAN, 0.0, 10.0, 10.0]), 0.0, "NaN boxes score 0, not a panic");
         assert_eq!(iou(&a, &a), 1.0, "identical boxes");
         assert!((iou(&a, &[5.0, 0.0, 15.0, 10.0]) - 1.0 / 3.0).abs() < 1e-9, "half overlap is IoU 1/3");
+    }
+
+    /// Slanted words are compared along their slant. An engine that knows none can say what a word is, not where, and what else
+    /// it reads on slanted text isn't there.
+    #[test]
+    fn slanted_words_are_compared_where_they_lie() {
+        let slant = |origin: [f64; 2], degrees: f64| {
+            let (sin, cos) = degrees.to_radians().sin_cos();
+            Tilted { origin, along: [cos, sin], down: [-sin, cos], size: [100.0, 20.0] }
+        };
+        assert!((shared(&slant([0.0, 0.0], 0.0), &slant([50.0, 5.0], 0.0)) - 750.0).abs() < 1e-6);
+        assert!((shared(&slant([0.0, 100.0], -35.0), &slant([0.0, 100.0], -35.0)) - 2000.0).abs() < 1e-6);
+        assert!((shared(&slant([0.0, 0.0], 0.0), &slant([60.0, -40.0], 90.0)) - 400.0).abs() < 1e-6, "a column across a row");
+        assert_eq!(shared(&slant([0.0, 0.0], 0.0), &slant([0.0, 60.0], -20.0)), 0.0);
+        let at = slant([100.0, 200.0], -35.0);
+        let word = |text: &str, sure: f32| Word::tilted(text, at, "ppocr").with_confidence(sure);
+        let primary = vec![Line { words: vec![word("SARNPLE", 60.0)] }];
+        let around = Word::new("garbage", at.bounds().map(|v| v as f32), "tesseract").with_confidence(99.0);
+        let centre = at.centre();
+        let on = Word::new("l/", [centre[0] - 6.0, centre[1] - 6.0, centre[0] + 6.0, centre[1] + 6.0].map(|v| v as f32), "tesseract").with_confidence(99.0);
+        let beside = Word::new("text", [300.0, 300.0, 340.0, 312.0], "tesseract").with_confidence(99.0);
+        let merged = rover_merge(primary.clone(), vec![Line { words: vec![around, on, beside] }], "tesseract");
+        let texts: Vec<&str> = words(&merged).iter().map(|w| w.text.as_str()).collect();
+        assert_eq!(texts, ["SARNPLE", "text"]);
+        let merged = rover_merge(primary, vec![Line { words: vec![word("SAMPLE", 95.0)] }], "tesseract");
+        assert_eq!((merged[0].words[0].text.as_str(), merged[0].words[0].tilt), ("SAMPLE", Some(at)));
     }
 
     /// With nothing on the primary side, every secondary word is appended under the secondary

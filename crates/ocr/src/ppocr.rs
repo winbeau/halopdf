@@ -263,7 +263,7 @@ impl PpOcr {
             return self.recognize_inks(image, found, &inks);
         }
         let (mut lines, mut ends) = (Vec::new(), Ends::default());
-        for (at, own) in found.iter().zip(directions::settled(&found)) {
+        for (at, own) in found.iter().zip(directions::settled(image, &found)) {
             lines.extend(self.line(image, at, own, &mut ends)?);
         }
         Ok(arranged(lines))
@@ -801,11 +801,17 @@ fn turned(a: f32, b: f32) -> f32 {
     ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
 }
 
-/// `lines` in reading order: those that lie as most of the text does, then the others, those of each direction by themselves.
+/// `lines` in reading order: those that lie as most of the text does, then the others, those of each direction by themselves,
+/// and last what a watermark says again and again.
 fn arranged(lines: Vec<ReadLine>) -> Vec<Line> {
     /// Lines within this lie the same way (degrees).
     const ALIKE: f32 = 10.0;
     let falls = |l: &Line| l.words.first().and_then(|w| w.tilt).map_or(0.0, |at| at.along[1].atan2(at.along[0]).to_degrees() as f32);
+    let (copies, lines): (Vec<_>, Vec<_>) = lines.into_iter().partition(|l| l.copy);
+    if !copies.is_empty() {
+        let once = copies.into_iter().map(|l| ReadLine { copy: false, ..l }).collect();
+        return arranged(lines).into_iter().chain(arranged(once)).collect();
+    }
     // Each direction and how many characters lie so.
     let mut ways: Vec<(f32, usize)> = Vec::new();
     for line in &lines {
