@@ -10,7 +10,7 @@ use halopdf_ui::canvas_controls::SelectionOutline;
 use halopdf_ui::contract::Show as _;
 
 use super::slant::user_at;
-use super::{EDGE_REACH, ROOM, TextFrame, blocks_of, open_by_click, open_editor, paragraph_box, paragraph_boxes, text_at};
+use super::{EDGE_REACH, ROOM, TextFrame, blocks_of, lines_of, open_by_click, open_editor, paragraph_box, paragraph_boxes, text_at};
 use crate::QuickTool;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
@@ -150,7 +150,8 @@ pub(crate) fn page_parts(
     let blocks = blocks_of(session, doc, page);
     let boxes = paragraph_boxes(&xf, info, page, &blocks);
     // Where texts lie over each other, as a watermark over the words of a page, the one the pointer means is on top.
-    let meant = pointer.and_then(|at| text_at(&blocks, &boxes, at));
+    let lines = lines_of(session, doc, page);
+    let meant = pointer.and_then(|at| text_at(&xf, info, page, (&blocks, &boxes, &lines), at));
     let tight = tool == QuickTool::AddText || painting;
     let frame = frame_inside(tool).filter(|_| !painting && movable(session, page));
     let mut parts: Vec<PagePart> = blocks
@@ -170,6 +171,7 @@ pub(crate) fn page_parts(
                 }
                 _ => CursorIcon::Text,
             };
+            // One that the pointer isn't on the text of leaves it to the others.
             let order = if meant == Some(block) { blocks.len() } else { block };
             let part = PagePart::new(Owner::Paragraph { block }, page, shape, PageLayer::Text).cursor(cursor);
             Some(part.stacked(u32::try_from(order).unwrap_or(u32::MAX)))

@@ -2,6 +2,7 @@ use egui::Color32;
 use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 use halopdf_ui::primitives::{ContentPainterCx, Draw};
 
+use super::latest::Latest;
 use super::scan::ScanDraft;
 use super::{Arc, Edit, LineEditor, PageXform, Pos2, TextTarget};
 use crate::canvas::pictures::AskedPictures;
@@ -24,6 +25,8 @@ pub(super) fn background_store(ctx: &egui::Context) -> TextureStore<BackgroundKe
 pub(crate) struct TextBackground {
     key: Option<BackgroundKey>,
     renderer: Option<halopdf_render::RenderPool>,
+    /// The page without the text, being made for the renderer, and what it is made for.
+    making: Latest<(BackgroundKey, Option<halopdf_engine::TextEditPreview>)>,
     /// The scale (in thousandths) the raster in flight was asked for; the raster's revision.
     pub(super) tag: Option<u64>,
     received: Option<u64>,
@@ -68,9 +71,15 @@ struct EditorLook {
     rot: u16,
 }
 
+impl MeasuredDraft {
+    pub(super) fn of(layout: &halopdf_engine::TextEditLayout) -> Self {
+        MeasuredDraft { rect: layout.draft_rect, over_text: layout.over_text, off_page: layout.leaves_page() }
+    }
+}
+
 impl TextBackground {
     pub fn pending(&self) -> bool {
-        (self.renderer.is_some() && self.received != self.tag) || self.scan.pending()
+        self.making.is_busy() || (self.renderer.is_some() && self.received != self.tag) || self.scan.is_busy()
     }
 
     /// Where the page view's source notes how it draws the pages, for what is drawn over them to look the same.
@@ -154,23 +163,32 @@ impl TextBackground {
             }
             self.reset();
             self.key = key;
-            if let Some((_, page, target)) = key {
-                self.renderer = match target {
-                    TextTarget::Block(block) => doc.text_edit_preview(page, block),
-                    TextTarget::Added(index) => doc.added_text_preview(page, index),
+            let mut asked = false;
+            match key {
+                // A line that nothing may go over needs no page without it.
+                Some(_) if editor.is_some_and(|ed| !ed.alone) => {}
+                Some(key @ (_, page, TextTarget::Block(block))) => {
+                    if let Ok(job) = doc.text_edit_preview_job(page, block) {
+                        self.making.ask(ctx, move || (key, job().ok()));
+                        asked = true;
+                    }
                 }
-                .ok()
-                .map(|p| p.renderer());
+                Some((_, page, TextTarget::Added(index))) => self.renderer = doc.added_text_preview(page, index).ok().map(|p| p.renderer()),
+                None => {}
             }
+            let made = if asked { self.making.hear_soon(ctx) } else { None };
+            self.made(made);
         }
-        if let Some(ed) = editor {
+        let made = self.making.hear(ctx);
+        self.made(made);
+        // Other text is measured where its draft is set.
+        if let Some(ed) = editor.filter(|ed| ed.over_scan() && ed.alone) {
             let mut draft_key = (ed.text.clone(), ed.style());
             // Reading a font file again for every letter would hold the typing up; the draft is measured in the text's own.
             draft_key.1.ranges.iter_mut().for_each(|range| range.fonts = Default::default());
             if self.draft_key.as_ref() != Some(&draft_key) {
                 let layout = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok();
-                self.draft =
-                    layout.map(|layout| MeasuredDraft { rect: layout.draft_rect, over_text: layout.over_text, off_page: layout.leaves_page() });
+                self.draft = layout.as_ref().map(MeasuredDraft::of);
                 self.draft_key = Some(draft_key);
             }
         }
@@ -211,9 +229,16 @@ impl TextBackground {
         }
     }
 
+    /// Has the page that was `made` without the open text drawn.
+    fn made(&mut self, made: Option<(BackgroundKey, Option<halopdf_engine::TextEditPreview>)>) {
+        if let Some((_, page)) = made.filter(|(made, _)| self.key == Some(*made)) {
+            self.renderer = page.map(|page| page.renderer());
+        }
+    }
+
     /// The draft as it was measured, when it was measured for paragraph `block` on `page`.
     pub(super) fn draft_for(&self, page: usize, block: usize) -> Option<MeasuredDraft> {
-        self.draft.filter(|_| self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))))
+        self.scan.letters.measured.or(self.draft).filter(|_| self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))))
     }
 
     pub fn ready(&self, page: usize, block: usize) -> bool {
@@ -236,7 +261,9 @@ impl TextBackground {
         editor: Option<&LineEditor>,
         draft: Option<&crate::content_ui::TextDraft>,
     ) {
-        self.paint_textless(draw, content, xf, page, editor.filter(|ed| !self.scan.stands_in(ed)), draft);
+        // Nor does one whose first draft isn't there yet: the page shows it as it was.
+        let covered = |ed: &&LineEditor| !self.scan.stands_in(ed) && !self.scan.letters.is_waiting(ed);
+        self.paint_textless(draw, content, xf, page, editor.filter(covered), draft);
         self.scan.paint(&content.painter, xf, page, editor);
     }
 

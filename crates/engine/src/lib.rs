@@ -95,6 +95,7 @@ pub use links::{
 };
 pub use mark_picture::{MAX_MARK_PICTURE_SIDE, MarkPicture, mark_picture};
 pub use rich_copy::RichCopy;
+pub use scan_cover::SCAN_FORMAT_STAYS;
 pub use signature_image::{ImageSignaturePreview, SignatureImage};
 pub use signature_scan::{PhotoRect, ScanError, SignaturePhoto, Turn};
 pub use stamp_preview::{CommentLayer, StampPreview};

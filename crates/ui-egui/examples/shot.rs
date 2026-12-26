@@ -111,6 +111,23 @@ fn drag(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// `--wait` for work in the background, or `--rest` with the pointer on the first page.
+fn stay(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
+    if step == "wait" {
+        let until = Instant::now() + Duration::from_secs_f32(what.parse().map_err(|_| "bad --wait")?);
+        while Instant::now() < until {
+            harness.run_steps(1);
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        return Ok(());
+    }
+    let (x, y) = what.split_once(',').ok_or("--rest x,y")?;
+    let at = egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?);
+    let at = page_place(harness, at).ok_or("--rest: no page")?;
+    harness.hover_at(at);
+    Ok(())
+}
+
 /// `--fill`, `--choose` and `--check` in the open dialog.
 fn fill(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
     let (name, value) = what.split_once('=').unwrap_or((what, ""));
@@ -299,17 +316,8 @@ fn main() -> Result<(), String> {
     for (step, what) in &steps {
         if step == "drag" || step == "pull" {
             drag(&mut harness, step, what)?;
-        } else if step == "wait" {
-            let until = Instant::now() + Duration::from_secs_f32(what.parse().map_err(|_| "bad --wait")?);
-            while Instant::now() < until {
-                harness.run_steps(1);
-                std::thread::sleep(Duration::from_millis(30));
-            }
-        } else if step == "rest" {
-            let (x, y) = what.split_once(',').ok_or("--rest x,y")?;
-            let at = egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?);
-            let at = page_place(&harness, at).ok_or("--rest: no page")?;
-            harness.hover_at(at);
+        } else if step == "wait" || step == "rest" {
+            stay(&mut harness, step, what)?;
         } else if step == "type" {
             harness.event(egui::Event::Text(what.clone()));
         } else if step == "key" {

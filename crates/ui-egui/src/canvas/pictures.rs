@@ -136,6 +136,13 @@ pub(crate) struct PagePicture {
 }
 
 impl PagePicture {
+    /// Which pixels of the page it holds: a drawing over it stays right while these are the same.
+    pub(crate) fn pixels(&self) -> (u32, Option<Tile>) {
+        (self.scale.to_bits(), self.tile)
+    }
+}
+
+impl PagePicture {
     /// The whole page at `scale`.
     pub(crate) fn whole(scale: f32) -> Self {
         PagePicture { scale, tile: None, region: Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)) }
