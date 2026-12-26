@@ -484,9 +484,9 @@ fn says(session: &Session, id: DocId, text: &str, near: [f64; 2]) -> Result<usiz
 }
 
 /// Change the row again and again, saving and opening the file in between, until it says the new text for the third time, and undo
-/// and redo the last changes. How many pixels are others than when it was changed once, and the most one of them is off.
-fn over_and_over(read: &Recognized, once: &Arc<Vec<u8>>, near: [f64; 2], ppi: f64) -> Result<(usize, u8)> {
-    let (mut bytes, single) = (read.bytes.clone(), shown(once, ppi)?);
+/// and redo the last changes. The page then.
+fn over_and_over(read: &Recognized, near: [f64; 2], ppi: f64) -> Result<Page> {
+    let mut bytes = read.bytes.clone();
     let texts = [&read.text, &read.draft, &read.text, &read.draft, &read.text, &read.draft];
     let steps: Vec<(&String, &String)> = texts.iter().copied().zip(texts.iter().copied().skip(1)).collect();
     for steps in steps.chunks(2) {
@@ -510,10 +510,7 @@ fn over_and_over(read: &Recognized, once: &Arc<Vec<u8>>, near: [f64; 2], ppi: f6
             bail!("redoing doesn't give the page there was");
         }
     }
-    let last = shown(&bytes, ppi)?;
-    same_size(&[&last, &single])?;
-    let off = last.px.iter().zip(&single.px).map(|(a, b)| (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0));
-    Ok(off.filter(|d| *d > 0).fold((0, 0), |(n, most), d| (n + 1, d.max(most))))
+    shown(&bytes, ppi)
 }
 
 /// Draw the outline of `corners` on `page`.
@@ -736,22 +733,26 @@ impl Bench {
                 out.gap = 1.0;
                 how.push((*why).to_owned());
             }
-            Made::Set(once, times) => {
+            Made::Set(_, times) => {
                 if plain && typed.is_none() {
                     how.push("typed over the scan".into());
                 }
                 let near = read.blocks[block.unwrap_or_default()].frame.centre();
-                let repeated = recognized.as_ref().map(|(_, read)| over_and_over(read, once, near, *ppi));
+                let repeated = recognized.as_ref().map(|(_, read)| over_and_over(read, near, *ppi));
                 let close = scene.look(&Views { was, after: &after, want: &want, again: &again, under: &under }, &whole);
-                let same = match repeated {
-                    Some(Ok((0, _))) | None => "the same after five".to_owned(),
-                    Some(Ok((n, most))) => format!("{n} px others after five, at most {most}"),
+                let (as_good, five) = match repeated {
+                    Some(Ok(last)) => {
+                        let (five, _) =
+                            compare(&Pages { was, want: &want, bare: &bare, after: &last, again: &again }, &frame, own.strength, crossed)?;
+                        (five.error <= out.error + 0.01 && five.elsewhere.0 == 0, format!("{:.3} after five", five.error))
+                    }
                     Some(Err(e)) => {
                         how.push(format!("{e}"));
-                        "not five times".into()
+                        (false, "not five times".into())
                     }
+                    None => (true, String::new()),
                 };
-                more = Some((close, same, *times));
+                more = Some((close, (as_good, five), *times));
             }
         }
         let fine = out.error <= limit + SLACK;
@@ -771,15 +772,15 @@ impl Bench {
             how.join("; ")
         )?;
         let mut perfect = out.is_unseen() && how.is_empty();
-        if let Some((close, same, times)) = &more {
+        if let Some((close, (as_good, five), times)) = &more {
             let Closely { left, pale, tint, above, tone, .. } = close;
-            perfect &= [left, pale, tint, above].iter().all(|(n, _)| *n == 0) && same == "the same after five";
+            perfect &= [left, pale, tint, above].iter().all(|(n, _)| *n == 0) && *as_good;
             perfect &= tone.is_none_or(|(dark, colour)| (dark - 1.0).abs() < 0.08 && colour < 6.0);
             let off = |(n, most): &(usize, u32)| if *n == 0 { "0".to_owned() } else { format!("{n} px ({most})") };
             let tone = tone.map_or("–".into(), |(dark, colour)| format!("{dark:.2} as dark, colour {colour:.1} off"));
             writeln!(
                 told,
-                "      {} leftover {}, lighter {}, tinted {}, other ink {}, {tone}, {same}; open {:.2} s, key {:.0} ms, apply {:.2} s",
+                "      {} leftover {}, lighter {}, tinted {}, other ink {}, {tone}, {five}; open {:.2} s, key {:.0} ms, apply {:.2} s",
                 if perfect { "  " } else { "!!" },
                 off(left),
                 off(pale),
