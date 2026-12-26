@@ -13,6 +13,14 @@ const ROOM: f64 = 0.15;
 const INK: f32 = 0.1;
 const ENOUGH: usize = 40;
 
+/// The ink of a row: what it usually takes from the paper along the middle of its strokes, and how much the strongest of it does. In a
+/// worn mark these are far apart.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Ink {
+    pub taken: [f32; 3],
+    pub most: f32,
+}
+
 /// Whether a row runs along a slant or turned, and not level on a page that was scanned a little askew.
 pub(super) fn slanted(at: &Tilted) -> bool {
     at.along[1].abs() > 0.08 || at.along[0] < 0.0
@@ -25,27 +33,31 @@ pub(super) fn alike(a: &Tilted, b: &Tilted) -> bool {
 }
 
 /// What the ink of each of the page's rows takes from the paper where it covers that. `None` where too little of it is seen by itself.
-pub(super) fn inks(page: &Sight) -> Vec<Option<[f32; 3]>> {
+pub(super) fn inks(page: &Sight) -> Vec<Option<Ink>> {
     let boxes: Vec<Tilted> = page.rows.iter().map(|row| row.at.mapped(|p| p.map(|v| v * page.scale))).collect();
     page.prepare();
-    let found: Vec<Option<[f32; 3]>> = spread(&(0..boxes.len()).collect::<Vec<_>>(), |k| Some(by_itself(page, &boxes, *k)));
+    let found: Vec<Option<Ink>> = spread(&(0..boxes.len()).collect::<Vec<_>>(), |k| Some(by_itself(page, &boxes, *k)));
     if found.len() != boxes.len() {
         return vec![None; boxes.len()];
     }
     // Slanted rows that look the same are marks: what one shows is so for all.
-    let shared = |(k, own): (usize, &Option<[f32; 3]>)| {
+    let shared = |(k, own): (usize, &Option<Ink>)| {
         if !slanted(&boxes[k]) {
             return *own;
         }
-        let mut all: Vec<[f32; 3]> = boxes.iter().zip(&found).filter(|(at, _)| alike(at, &boxes[k])).filter_map(|(_, ink)| *ink).collect();
-        all.sort_by(|a, b| super::pixels::length(*a).total_cmp(&super::pixels::length(*b)));
-        all.get(all.len() / 2).copied()
+        let mut all: Vec<Ink> = boxes.iter().zip(&found).filter(|(at, _)| alike(at, &boxes[k])).filter_map(|(_, ink)| *ink).collect();
+        let middle = |of: &dyn Fn(&Ink) -> f32| {
+            all.sort_by(|a, b| of(a).total_cmp(&of(b)));
+            all.get(all.len() / 2).copied()
+        };
+        let mut middle = middle;
+        Some(Ink { most: middle(&|ink| ink.most)?.most, ..middle(&|ink| super::pixels::length(ink.taken))? })
     };
     found.iter().enumerate().map(shared).collect()
 }
 
 /// The ink in `boxes[k]` where no other row is: that along the middle of its strokes, but for the faintest.
-fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<[f32; 3]> {
+fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<Ink> {
     let at = &boxes[k];
     let others: Vec<Tilted> = boxes.iter().enumerate().filter(|(i, _)| *i != k).map(|(_, b)| b.grown(ROOM * b.size[1], ROOM * b.size[1])).collect();
     let others: Vec<Tilted> = others.into_iter().filter(|b| b.overlaps(at)).collect();
@@ -66,10 +78,11 @@ fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<[f32; 3]> {
         return None;
     }
     // Specks of a worn mark are as dark as text is.
-    let usual = super::pixels::percentile(ink.iter().map(|(strong, _)| *strong).collect(), 0.6);
+    let strength = |share: f32| super::pixels::percentile(ink.iter().map(|(strong, _)| *strong).collect(), share);
+    let (usual, most) = (strength(0.6), strength(0.95));
     let whole: Vec<[f32; 3]> = ink.into_iter().filter(|(strong, _)| (0.75 * usual..=1.25 * usual).contains(strong)).map(|(_, c)| c).collect();
     let sum = whole.iter().fold([0.0f32; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
-    Some(sum.map(|v| v / whole.len().max(1) as f32))
+    Some(Ink { taken: sum.map(|v| v / whole.len().max(1) as f32), most })
 }
 
 #[cfg(test)]
@@ -108,7 +121,7 @@ mod tests {
         let page = Sight::with(1.0, Arc::new(Scan { w, h, px }), seen, Vec::new());
         for ((_, colour), found) in rows.iter().zip(inks(&page)) {
             let wanted = [242.0, 240.0, 232.0].iter().zip(colour).map(|(paper, ink)| (paper - f32::from(*ink)) / 255.0);
-            let found = found.unwrap();
+            let found = found.unwrap().taken;
             assert!(wanted.zip(found).all(|(a, b)| (a - b).abs() < 0.08), "{found:?} for {colour:?}");
         }
     }

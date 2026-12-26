@@ -1294,7 +1294,8 @@ impl ScanText {
                 (Some(_), _) => told,
                 (None, Some(layers)) => {
                     // The letters of a mark are often made to look otherwise: it runs along a slant, or is lighter than what it crosses.
-                    let lighter = |ink: [f32; 3]| around.rows.iter().filter_map(|row| row.ink).any(|o| pixels::length(o) > 1.3 * pixels::length(ink));
+                    let strong = |ink: kinds::Ink| pixels::length(ink.taken);
+                    let lighter = |ink| around.rows.iter().filter_map(|row| row.ink).any(|o| strong(o) > 1.3 * strong(ink));
                     let mark = slopes.is_none() || around.ink.is_some_and(lighter);
                     told.looked_for(layers, row, like.as_ref(), (around, mark))
                 }
@@ -1351,7 +1352,7 @@ impl ScanText {
                 }
             };
             let set = match around.ink.filter(|_| crossed) {
-                Some(ink) => set.in_ink(ink),
+                Some(ink) => set.in_ink(ink.taken),
                 None => set,
             };
             let Found { lifted, mix, print, .. } = found;
@@ -1854,7 +1855,7 @@ fn short(row: &BoxedRow) -> bool {
 struct Around<'a> {
     /// Where its other rows are on that, and what the phrase itself takes from the paper, when that is known.
     rows: Vec<Beside>,
-    ink: Option<[f32; 3]>,
+    ink: Option<kinds::Ink>,
     /// Where its characters are along it, as a copy of it shows ([`ScanText::copied`]).
     copied: Option<&'a dyn Fn() -> Option<Places>>,
     /// What a mark is like where other ink is over it here.
@@ -1876,7 +1877,7 @@ struct Marks<'a> {
     way: Option<[f64; 2]>,
     copied: &'a dyn Fn() -> Option<Places>,
     rows: Vec<Beside>,
-    ink: Option<[f32; 3]>,
+    ink: Option<kinds::Ink>,
     all: Vec<Vec<Tilted>>,
     face: Option<Arc<Face>>,
     stacked: bool,
@@ -1993,7 +1994,7 @@ impl Area {
 /// The other rows around a row, and what other copies of a mark show, on the part of the page around it.
 struct Near<'a> {
     rows: Vec<Beside>,
-    ink: Option<[f32; 3]>,
+    ink: Option<kinds::Ink>,
     elsewhere: Option<layers::Elsewhere<'a>>,
     area: &'a Area,
 }
@@ -2139,7 +2140,7 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 }
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
-fn fall(page: &Picture, rows: &[BoxedRow], step: f64, (others, ink): (&[Beside], Option<[f32; 3]>), between: bool) -> f64 {
+fn fall(page: &Picture, rows: &[BoxedRow], step: f64, (others, ink): (&[Beside], Option<kinds::Ink>), between: bool) -> f64 {
     let around = Around { rows: others.to_vec(), ink, copied: None, elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
@@ -2207,7 +2208,7 @@ fn tone(chars: &mut [Old], ink: &[Field; 3], all: &[[f32; 3]], from: f32) {
 /// The score from which the typeface of a line that other ink crosses is taken for its own.
 const CROSSED: f64 = 0.955;
 /// The score from which a line's typeface is thought to be the one, when other ink that crosses it is in the way yet.
-const NEARLY: f64 = 0.87;
+const NEARLY: f64 = 0.8;
 /// The score from which one that is like the line's, but not its own, says that its own may be among those seldom used.
 const LIKELY: f64 = 0.9;
 

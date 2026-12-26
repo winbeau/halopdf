@@ -44,7 +44,7 @@ pub(crate) struct Sight {
     paper: OnceLock<Vec<[f32; 3]>>,
     ink: OnceLock<Vec<u8>>,
     /// What each of its rows is printed in ([`super::kinds::inks`]).
-    row_inks: OnceLock<Vec<Option<[f32; 3]>>>,
+    row_inks: OnceLock<Vec<Option<super::kinds::Ink>>>,
     /// The typefaces its lines were found to be set in.
     faces: Mutex<Vec<Arc<Face>>>,
     /// How its phrases are printed, as far as they were read. A change of one leaves the others' as they are.
@@ -272,7 +272,7 @@ impl Sight {
     }
 
     /// What the ink of each row takes from the paper, where that is seen by itself.
-    pub(super) fn row_inks(&self) -> &[Option<[f32; 3]>] {
+    pub(super) fn row_inks(&self) -> &[Option<super::kinds::Ink>] {
         self.row_inks.get_or_init(|| super::kinds::inks(self))
     }
 
