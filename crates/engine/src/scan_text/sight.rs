@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use halopdf_edit::text::ScanOrigin;
+use halopdf_edit::text::{OcrWord, ScanOrigin};
 use halopdf_geom::Tilted;
 use halopdf_render::PageInfo;
 
@@ -84,6 +84,26 @@ impl Sight {
             next.paper.get_or_init(|| paper.clone());
         }
         next
+    }
+
+    /// The page with what is known of it from `before`, how it was in another state of the document: a phrase is printed as it was
+    /// where the page is what it was then, or what it was scanned as.
+    pub(super) fn as_known(self, before: &Sight, info: &PageInfo) -> Sight {
+        if self.scale != before.scale || (self.picture.w, self.picture.h) != (before.picture.w, before.picture.h) {
+            return self;
+        }
+        if self.picture.px == before.picture.px {
+            return before.with_rows(self.rows, self.origins);
+        }
+        let first = before.first.get().and_then(Option::as_ref);
+        let same = |rows: &[Vec<OcrWord>]| {
+            let place = |w: &OcrWord| w.at.mapped(|[x, y]| info.user_to_view_f64(x, y).map(|v| v * self.scale));
+            let Some(stale) = Stale::around(&rows.iter().flatten().map(place).collect::<Vec<_>>(), (self.picture.w, self.picture.h)) else { return false };
+            let [x0, y0, x1, y1] = stale.at;
+            let as_in = |page: &Scan| (y0..y1).all(|y| self.picture.px[y * page.w + x0..y * page.w + x1] == page.px[y * page.w + x0..y * page.w + x1]);
+            as_in(&before.picture) || first.is_some_and(|first| as_in(first))
+        };
+        Sight { prints: before.prints.only(same), faces: Mutex::new(before.faces()), ..self }
     }
 
     /// The page as it was scanned.

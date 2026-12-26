@@ -592,3 +592,17 @@ fn a_row_on_an_arc_is_told_from_a_straight_one() {
     assert!(row(&|x| 24.0 * x * x), "the lower half of a seal");
     assert!(row(&|x| -24.0 * x * x), "the upper half");
 }
+
+#[test]
+fn as_many_square_letters_take_the_places_of_the_old_ones() {
+    let chars = |s: &str| s.chars().collect::<Vec<_>>();
+    let cells = |was: &str, new: &str| {
+        let (was, new) = (chars(was), chars(new));
+        super::cells(&was, &new, &super::kept(&was, &new))
+    };
+    assert_eq!(cells("仅供内部使用", "仅供外部使用"), [None, None, Some(2), None, None, None]);
+    assert_eq!(cells("内部使用", "内部参考"), [None, None, Some(2), Some(3)]);
+    assert_eq!(cells("内部使用", "内部参考书"), [None; 5], "one more");
+    assert_eq!(cells("共12页", "共13页"), [None; 4], "digits aren't square");
+    assert_eq!(cells("证书", "文书"), [Some(0), None]);
+}

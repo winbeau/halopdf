@@ -143,11 +143,23 @@ impl Mix {
         // What all of the lighter ink changes of the pixel, and what this one is off from one without any.
         let changes = [0, 1, 2].map(|c: usize| much * self.colours.veil[c] - (1.0 - much) * self.colours.light[c]);
         let off = [0, 1, 2].map(|c: usize| seen[c] - (1.0 - much) * paper[c] - much * self.colours.dark[c]);
-        let square = changes.iter().map(|v| v * v).sum::<f32>();
+        let dot = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>();
+        let square = dot(changes, changes);
         if square < 1e-5 {
             return (0.0, 0.0);
         }
-        let there = (changes.iter().zip(off).map(|(a, b)| a * b).sum::<f32>() / square).clamp(0.0, 1.0);
+        // Of two colours, how much of the pixel the line's ink covers shows too, more exactly than it was drawn.
+        let own = sub(self.colours.dark, paper);
+        if hue(own.map(|v| -v), self.colours.light) < HUE {
+            let (a, both) = (1.02 * dot(own, own).max(1e-4), dot(own, changes));
+            let alone = square - both * both / a;
+            if alone < 1e-5 {
+                return (0.0, 0.0);
+            }
+            let there = ((dot(changes, off) - both * dot(own, off) / a) / alone).clamp(0.0, 1.0);
+            return (there, ((alone - 4e-4) / (alone + 4e-4)).max(0.0));
+        }
+        let there = (dot(changes, off) / square).clamp(0.0, 1.0);
         // At its edges it is least known how much of a pixel the line's ink covers.
         let unknown = (0.02 + 0.35 * much * (1.0 - much)).powi(2);
         (there, ((square - unknown) / (square + unknown)).max(0.0))
@@ -795,17 +807,28 @@ impl<'a> Layers<'a> {
         }
         // Where the page has no other row, and nothing that is larger than a letter of this one, it is this one's too: a pale mark
         // that was printed, photographed and sharpened has specks as dark as text.
-        for piece in pieces(&over, w) {
+        let around: Vec<Tilted> = rows.iter().map(|at| at.grown(0.1 * at.size[1], 0.1 * at.size[1])).collect();
+        let room = 0.15 * high;
+        let ours = |i: usize| {
+            let (x, y) = ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
+            x > line[0] - room && x < line[2] + room && y > line[1] - room && y < line[3] + room
+        };
+        let of_others: Vec<bool> = super::crew::map(w * h, |i| {
+            over[i] && ours(i) && around.iter().any(|at| at.contains([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5]))
+        });
+        let here: Vec<bool> = (0..w * h).map(|i| over[i] && ours(i) && !of_others[i]).collect();
+        for piece in pieces(&here, w) {
             let (x0, x1) = piece.iter().map(|i| i % w).fold((w, 0), |(a, b), x| (a.min(x), b.max(x)));
             let (y0, y1) = (piece.iter().map(|i| i / w).min().unwrap_or(0), piece.iter().map(|i| i / w).max().unwrap_or(0));
-            let small = (x1 - x0).max(y1 - y0) as f32 <= high;
-            let ours = |i: &usize| {
-                let (x, y) = ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
-                let room = 0.15 * high;
-                x > line[0] - room && x < line[2] + room && y > line[1] - room && y < line[3] + room
+            let long = (x1 - x0).max(y1 - y0) as f32;
+            let beside = |i: &usize| {
+                let (x, y) = (i % w, i / w);
+                (y.saturating_sub(1)..(y + 2).min(h)).flat_map(move |y| (x.saturating_sub(1)..(x + 2).min(w)).map(move |x| y * w + x))
             };
-            let of_others = |i: &usize| rows.iter().any(|at| at.grown(0.1 * at.size[1], 0.1 * at.size[1]).contains([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5]));
-            if small && piece.iter().all(ours) && !piece.iter().any(of_others) {
+            // A line that goes on beyond the row isn't its, nor is the end of a stroke of another row's letter.
+            let goes_on = piece.iter().flat_map(beside).any(|n| over[n] && !ours(n));
+            let touches = piece.iter().flat_map(beside).any(|n| of_others[n]);
+            if long <= high && !goes_on && !(touches && long < 0.25 * high) {
                 for i in piece.into_iter().filter(|i| hue(away[*i], strong) > 0.9) {
                     (over[i], own[i]) = (false, true);
                 }
@@ -916,20 +939,30 @@ impl<'a> Layers<'a> {
             // Once the line is drawn, what is beside its strokes isn't taken for their edges.
             let seen_lit = if drawn.is_some() { &self.any_lit } else { &self.lit };
             let clear = |i: usize| seen_lit[i] && !hidden[i] && !own(i);
-            let lit: Vec<bool> = (0..w * h).map(clear).collect();
-            let lit = spread(&lit, w, if by_colour { 4 } else { (0.5 * high).max(9.0) as usize });
+            let mut lit: Vec<bool> = (0..w * h).map(clear).collect();
+            if let Some(drawn) = &drawn {
+                // A picture that was sharpened or compressed has a rim around letters that looks like other ink. That is nowhere but there.
+                let letters: Vec<bool> = drawn.taken.iter().map(|taken| length(*taken) > 0.05).collect();
+                let near = spread(&letters, w, 3);
+                for piece in pieces(&lit, w) {
+                    if piece.iter().filter(|i| near[**i]).count() * 20 > 17 * piece.len() {
+                        piece.into_iter().for_each(|i| lit[i] = false);
+                    }
+                }
+            }
+            let lit = spread(&lit, w, if by_colour { (0.12 * high).clamp(4.0, 12.0) } else { (0.5 * high).max(9.0) } as usize);
             under = left.iter().map(|t| gate(*t)).collect();
             if let (Some(drawn), Some(mix)) = (&drawn, &given) {
                 let solid = length(drawn.solid).max(0.05);
                 for i in (0..w * h).filter(|i| !hidden[*i]) {
                     let much = length(drawn.taken[i]) / solid;
                     covers[i] = much > 0.01;
-                    if covers[i] && !lit[i] {
-                        under[i] = [0.0; 3];
-                        continue;
-                    }
                     if let Some(seen) = self.seen[i].filter(|_| much > 0.12) {
                         under[i] = gate(seen);
+                        continue;
+                    }
+                    if covers[i] && !lit[i] {
+                        under[i] = [0.0; 3];
                         continue;
                     }
                     blind[i] |= much > SEEN;
@@ -1056,6 +1089,21 @@ impl<'a> Layers<'a> {
             ],
         );
         Some((lifted, mix))
+    }
+
+    /// In how many of the columns with the line's ink, as a share, that goes on above or below what was `lifted` as the line.
+    pub(super) fn cut_off(&self, lifted: &Lifted) -> f32 {
+        let (w, h) = (self.picture.w, self.picture.h);
+        let (mut inked, mut cut) = (0, 0);
+        for x in 0..w {
+            let column = |y: usize| self.own[y * w + x];
+            let ours = |y: usize| column(y) && lifted.own[y * w + x];
+            if (0..h).any(ours) {
+                inked += 1;
+                cut += usize::from((1..h).any(|y| (ours(y - 1) && column(y) && !ours(y)) || (ours(y) && column(y - 1) && !ours(y - 1))));
+            }
+        }
+        cut as f32 / inked.max(1) as f32
     }
 
     /// Take from `left`, what the line's ink takes from the paper, the pieces of which nothing is seen: they are all where other
@@ -1211,6 +1259,23 @@ mod tests {
         for (i, wide) in wide.into_iter().enumerate() {
             let (x, y) = (i % w, i / w);
             assert_eq!(wide, x.abs_diff(5) <= 3 && y.abs_diff(4) <= 3, "{x}, {y}");
+        }
+    }
+
+    /// A coloured mark is seen on the thin strokes and edges of black letters just as much as it is there, also when these cover a
+    /// little more or less of a pixel than they were drawn to.
+    #[test]
+    fn a_coloured_mark_is_seen_through_the_edges_of_black_letters() {
+        let paper = [0.92f32, 0.9, 0.88];
+        let colours = Colours { dark: [0.1; 3], light: [0.1, 0.7, 0.68], veil: [0.03, 0.0, 0.0], own_dark: true, others: Vec::new() };
+        let mix = Mix { colours: colours.clone(), paper: Arc::new(vec![paper]), which: Arc::new(vec![0]), at: [0, 0, 1, 1], line: 0.0 };
+        for (covers, drawn) in [(0.3, 0.2), (0.3, 0.4), (0.6, 0.5), (0.6, 0.68), (0.15, 0.2)] {
+            for wanted in [0.0, 0.5, 1.0] {
+                let under = [0, 1, 2].map(|c: usize| paper[c] - wanted * colours.light[c]);
+                let seen = [0, 1, 2].map(|c: usize| (1.0 - covers) * under[c] + covers * (colours.dark[c] + wanted * colours.veil[c]));
+                let (there, sure) = mix.through(0, seen, drawn);
+                assert!((there - wanted).abs() < 0.22 && sure > 0.8, "{covers} for {drawn}: {there} for {wanted}, {sure}");
+            }
         }
     }
 

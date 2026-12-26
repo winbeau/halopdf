@@ -412,8 +412,9 @@ fn climb_by(pair: &Pair, mut s: Setting, steps: [f64; 4], rounds: usize, even: b
                 tries.len(),
                 |k, direction| {
                     let next = tries.get(k)?(now.borrow().0, direction);
-                    let uneven = (next.sigma[0] - next.sigma[1]).abs() > MOST_UNEVEN && k == 2;
-                    (!pair.crossed || !uneven).then_some(next)
+                    let uneven = |s: &Setting| (s.sigma[0] - s.sigma[1]).abs();
+                    let more = uneven(&next) > MOST_UNEVEN.max(uneven(&now.borrow().0));
+                    (!pair.crossed || !more).then_some(next)
                 },
                 |tries| {
                     let (s, _, sharp) = now.borrow().clone();
@@ -614,7 +615,9 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
             if found.as_ref().is_some_and(own) || among == Among::Usual {
                 found?
             } else {
-                let others = if among == Among::Stacked { &[][..] } else { others() };
+                // Ink that looks like none of the usual ones is in too poor a state to be told from hundreds of others.
+                let poor = specks && found.as_ref().is_none_or(|(_, s, score)| standing(*s, *score) < 0.8);
+                let others = if among == Among::Stacked || poor { &[][..] } else { others() };
                 let found = found.into_iter().chain(search(others, true)).min_by(best_first);
                 // One word misread makes every face look wrong, the line's own among them.
                 let without = if found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
@@ -652,26 +655,82 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
     Some(if fit.face.dress().hollow > 0.0 { outlined(line, fit) } else { fit })
 }
 
-/// `fit` with its outlines as thick as the line's are: that shows on all of the ink only.
-fn outlined(line: &Line, mut fit: Fit) -> Fit {
-    for by in [0.5, 0.25, 0.12] {
-        loop {
-            let dress = fit.face.dress();
-            let tries = [1.0 / (1.0 + by), 1.0 + by].map(|by| Dress { hollow: dress.hollow * by, ..dress });
-            let tries = tries.into_iter().filter(|dress| dress.hollow > 0.002).map(|dress| Fit { face: fit.face.dressed(dress), ..fit.clone() });
-            let better = tries.filter_map(|fit| again(line, &fit)).max_by(|a, b| a.score.total_cmp(&b.score));
-            match better.filter(|better| better.score > fit.score) {
-                Some(better) => fit = better,
+/// `fit` with its outlines as thick as the line's are: that hardly shows on ink made as small as faces are looked for on.
+fn outlined(line: &Line, fit: Fit) -> Fit {
+    let n = ((line.bottom - line.top) / LARGEST).ceil().max(1.0);
+    let ink = line.ink.shrunk(n as usize);
+    let words: Vec<Word> = line.words.iter().map(|w| Word { left: w.left / n, right: w.right / n, ..w.clone() }).collect();
+    let samples = cut(&Line { ink: &ink, words: &words, top: line.top / n, bottom: line.bottom / n }, 1);
+    let s = fit.setting;
+    let em = Em { across: s.em.across / n, down: s.em.down / n };
+    let s = Setting { dx: s.dx / n, base: s.base / n, em, sigma: s.sigma.map(|v| (v * v / n / n + if n > 1.0 { 1.0 / 12.0 } else { 0.0 }).sqrt()), ..s };
+    let drawn = |hollow: f64| {
+        let face = fit.face.dressed(Dress { hollow, ..fit.face.dress() });
+        let shapes: Vec<Shape> = shapes(&face, line.words)?.iter().map(|shape| shape.thickened(fit.weight)).collect();
+        Some((compare(&samples, &shapes, s), hollow))
+    };
+    let start = fit.face.dress().hollow;
+    let Some(mut best) = drawn(start) else { return fit };
+    for by in [0.5, 0.25, 0.12, 0.06] {
+        for _ in 0..4 {
+            let tries: Vec<f64> = [1.0 / (1.0 + by), 1.0 + by].map(|by| best.1 * by).into_iter().filter(|hollow| *hollow > 0.002).collect();
+            match spread(&tries, |hollow| drawn(*hollow)).into_iter().max_by(|a, b| a.0.total_cmp(&b.0)).filter(|better| better.0 > best.0) {
+                Some(better) => best = better,
                 None => break,
             }
         }
     }
-    fit
+    if best.1 == start {
+        return fit;
+    }
+    let face = fit.face.dressed(Dress { hollow: best.1, ..fit.face.dress() });
+    again(line, &Fit { face, ..fit.clone() }).filter(|better| better.score > fit.score).unwrap_or(fit)
 }
 
 /// [`fit`] again after the line's ink was told better from what crosses it: `was` is what it gave before.
 pub(super) fn again(line: &Line, was: &Fit) -> Option<Fit> {
     settle(line, was.face.clone(), (was.setting, 1), Some(was.weight), true)
+}
+
+/// How much `line` still falls, down to across, by how far up or down each of its letters is from where `fit` has it. `None` when
+/// it has too few to tell.
+pub(super) fn falls(line: &Line, fit: &Fit) -> Option<f64> {
+    let letters: Vec<(char, [f64; 2])> = line
+        .words
+        .iter()
+        .zip(&fit.pens)
+        .enumerate()
+        .filter(|(i, _)| !fit.odd.contains(i))
+        .flat_map(|(_, (word, pens))| word.chars.iter().copied().zip(pens.iter().copied()))
+        .collect();
+    let off = spread(&letters, |(c, pen)| {
+        let glyph = thickened(fit.face.glyph(*c)?.as_ref(), fit.weight);
+        let alike = |down: f64| {
+            let stamp = stamp(&glyph, fit.em, [pen[0], pen[1] + down], fit.sigma);
+            let sum = stamp.ink.v.iter().enumerate().fold([0.0f64; 3], |sum, (i, v)| {
+                let ink = line.ink.at(stamp.x + (i % stamp.ink.w) as i64, stamp.y + (i / stamp.ink.w) as i64);
+                let (v, ink) = (f64::from(*v), f64::from(ink));
+                [sum[0] + v * ink, sum[1] + v * v, sum[2] + ink * ink]
+            });
+            (sum[0] / (sum[1] * sum[2]).sqrt().max(1e-9), sum[1])
+        };
+        const STEP: f64 = 0.6;
+        let ((up, _), (here, much), (down, _)) = (alike(-STEP), alike(0.0), alike(STEP));
+        let bend = up - 2.0 * here + down;
+        let off = STEP * 0.5 * (up - down) / bend;
+        // One that something else covers says nothing.
+        (here > 0.8 && bend < -1e-4 && off.abs() < 1.5).then_some((pen[0], off, much * -bend))
+    });
+    if off.len() < 4 {
+        return None;
+    }
+    let all: f64 = off.iter().map(|(.., much)| much).sum();
+    let middle = off.iter().map(|(x, y, much)| [x * much / all, y * much / all]).fold([0.0; 2], |a, b| [a[0] + b[0], a[1] + b[1]]);
+    let (both, own) = off.iter().fold((0.0, 0.0), |(both, own), (x, y, much)| {
+        let x = x - middle[0];
+        (both + much * x * (y - middle[1]), own + much * x * x)
+    });
+    Some(both / own.max(1e-9))
 }
 
 /// The samples whose width says the same size as most of the line's do: a word misread, a letter
@@ -732,6 +791,9 @@ fn settle_whole(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), nea
         sigma: s.sigma.map(|v| (v * v * n * n - if shrink > 1 { n * n / 12.0 } else { 0.0 }).max(0.0).sqrt()),
         track: s.track,
     };
+    if crossed && (full.sigma[0] - full.sigma[1]).abs() > MOST_UNEVEN {
+        full.sigma = [0.5 * (full.sigma[0] + full.sigma[1]); 2];
+    }
     let (steps, rounds) = if near.is_some() { ([0.2, 0.2, 0.002, 0.1], 2) } else { ([0.4, 0.4, 0.004, 0.3 * n], if shrink > 1 { 3 } else { 2 }) };
     let mut pair = Pair::new(&samples, shapes.iter().map(|shape| near.map_or_else(|| shape.clone(), |weight| shape.thickened(weight))).collect(), crossed);
     let (mut s, mut score) = climb(&pair, full, steps, rounds);

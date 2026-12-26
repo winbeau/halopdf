@@ -401,7 +401,12 @@ fn sight_of(cache: &Cache, generation: u64, cos: &halopdf_cos::Document, info: &
             let (width, height) = (f64::from(info.width), f64::from(info.height));
             let (a, b) = (info.view_to_user_f64(0.0, 0.0), info.view_to_user_f64(width, height));
             let scale = scan_scale(cos, page, [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])]);
-            Arc::new(Sight::of(cos, info, page, scale)?)
+            let before = lock().page.as_ref().filter(|kept| kept.page == page).map(|kept| kept.sight.clone());
+            let sight = Sight::of(cos, info, page, scale)?;
+            Arc::new(match before {
+                Some(before) => sight.as_known(&before, info),
+                None => sight,
+            })
         }
     };
     lock().page = Some(KeptPage { page, generation, sight: sight.clone(), rows: true });
@@ -681,6 +686,9 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
 /// another. A steeper one is made level first.
 const MAX_SLOPE: f64 = 0.015;
 
+/// The most a text layer says a slanted row runs another way than it does, down to across.
+const MAX_OUT: f64 = 0.03;
+
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
 fn slope(ink: &Field, line: [f64; 4], step: f64) -> f64 {
@@ -919,6 +927,9 @@ impl ScanText {
         }
         let block = block.unwrap_or(usize::MAX);
         let mut marks = repeats::marks(&all_rows, block, along);
+        // One copy of a mark is printed as the others are.
+        let said = |rows: &[Vec<halopdf_edit::text::OcrWord>]| rows.iter().flatten().flat_map(|w| w.text.chars()).collect::<String>();
+        let face = face.or_else(|| sight?.prints.face_of(|other| other.len() == 1 && said(other) == said(rows)).filter(|_| !level));
         let repeated = own.is_some_and(|own| marks.iter().flatten().any(|at| *at == all_rows[own].at));
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
         let rows_around: Vec<Tilted> = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
@@ -1032,8 +1043,28 @@ impl ScanText {
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
         let (face, faces) = (marks.face.clone(), marks.faces());
         let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
-        let made = Self::rows_of(&picture, &own.rows, None, &around, marks.known.map(|print| &print.rows[..]));
-        let (Made { rows: set, own: covered, clean, taken, mixes }, print) = made.ok_or(Unread::Unclear)?;
+        let mut made = Self::rows_of(&picture, &own.rows, None, &around, marks.known.map(|print| &print.rows[..]));
+        // Its letters say best how it runs, once they are known. The better one of both is taken.
+        let falls = made.as_ref().map_or(0.0, |(made, _)| made.falls);
+        if marks.known.is_none() && falls != 0.0 {
+            let turned = strip::turned(along, falls);
+            if let Some(exact) = Strip::of(rows, turned, size, scale) {
+                let (turn_exact, level) = (exact.turn(corner), exact.turn(corner).strip(&scan, exact.size));
+                let lies = Lies { corner, turn: Some(turn_exact), wide: level.w, scale };
+                let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
+                let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
+                let face = marks.face.clone().or_else(|| made.as_ref()?.0.rows.first()?.face.clone());
+                let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces: marks.faces(), stacked: marks.stacked, plain: Some(marks.plain) };
+                let again = Self::rows_of(&level, &exact.rows, None, &around, None);
+                let score = |made: &Option<(Made, Vec<RowPrint>)>| {
+                    made.as_ref().map_or(0.0, |(_, rows)| rows.iter().filter_map(|row| row.fit.as_ref()).map(|fit| fit.score).sum::<f64>())
+                };
+                if score(&again) > score(&made) {
+                    (made, turn, picture, along) = (again, turn_exact, level, turned);
+                }
+            }
+        }
+        let (Made { rows: set, own: covered, clean, taken, mixes, .. }, print) = made.ok_or(Unread::Unclear)?;
         marks.found.replace(Print { along: Some(along), slope: None, rows: print });
         let read = ScanText {
             info: info.clone(),
@@ -1113,7 +1144,7 @@ impl ScanText {
         }
         let whole = |(made, print): (Made, Vec<RowPrint>)| {
             marks.found.borrow_mut().rows = print;
-            let Made { rows, own, clean, taken, mixes } = made;
+            let Made { rows, own, clean, taken, mixes, .. } = made;
             ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mixes, rows, held: Anchor::Left, stale: None }
         };
         Ok(read.map(whole))
@@ -1134,6 +1165,7 @@ impl ScanText {
         let mut prints = Vec::with_capacity(boxed.len());
         let mut like: Option<Arc<Face>> = around.face.clone();
         let mut mixes = Vec::new();
+        let mut falls: (f64, f64) = (0.0, 0.0);
         let least = if slopes.is_some() { MIN_CONTRAST } else { FAINT_CONTRAST };
         for (index, row) in boxed.iter().enumerate() {
             let known = known.and_then(|known| known.get(index));
@@ -1193,6 +1225,14 @@ impl ScanText {
             }
             let crossed = found.mix.is_some();
             let ink = found.line();
+            let long = line[2] - line[0];
+            if slopes.is_none() && known.is_none() && long > falls.0 {
+                // Of a few letters their level strokes tell, if anything.
+                let by_letters = found.print.fit.as_ref().filter(|fit| fit.score >= GOOD).and_then(|fit| fit::falls(&ink, fit));
+                let still = by_letters.unwrap_or_else(|| slope_between(ink.ink, line, MAX_OUT / STEEPEST, true));
+                // Less than this from one end to the other isn't seen, and the text layer is never out by more than that.
+                falls = (long, if (still * long).abs() > 0.25 && still.abs() < MAX_OUT { still } else { 0.0 });
+            }
             let set = match &found.print.fit {
                 Some(fit) if fit.score >= GOOD => {
                     // What crosses a line makes it look a little less like its typeface.
@@ -1203,6 +1243,9 @@ impl ScanText {
                 }
                 // Where other ink crosses the row, only its own is read.
                 other => {
+                    if layers.as_ref().is_some_and(|layers| layers.cut_off(&found.lifted) > MOST_CUT) {
+                        return None;
+                    }
                     let alone = crossed.then(|| alone_on_white(&found.lifted.ink));
                     let (row, chars) = by_reading(alone.as_ref().unwrap_or(&clean), &found.lifted, &ink, line, other.as_ref(), found.print.chars.as_ref())?;
                     found.print.chars = Some(chars);
@@ -1232,7 +1275,7 @@ impl ScanText {
                 }
             });
         }
-        Some((Made { rows, own, clean, taken, mixes }, prints))
+        Some((Made { rows, own, clean, taken, mixes, falls: falls.1 }, prints))
     }
 
     /// Whether the phrase is a plain level one that nothing crosses: a draft that can't be set on the scan can go over a cover then.
@@ -1385,6 +1428,8 @@ impl ScanText {
         // How far the letters kept last were moved, when the next old one goes on from them.
         let mut run: Option<(usize, i64)> = None;
         let mut line = Placed { chars: Vec::new(), base, first, start: range.start, apart: Vec::new() };
+        // What crosses the row is under its letters: those that stay aren't moved when as many square ones take the place of others.
+        let cells = if self.is_plain() { vec![None; new.len()] } else { cells(&was, &new, &stays) };
         for (i, c) in new.iter().enumerate() {
             let same = stays.get(i).copied().flatten().and_then(|k| Some((k, old.get(k)?)));
             let goes_on = same.is_some_and(|(k, _)| run.is_some_and(|(last, _)| last + 1 == k));
@@ -1407,6 +1452,15 @@ impl ScanText {
                 let wide = next_width(k).unwrap_or_else(|| self.advance(row, *c));
                 line.chars.push([pen, pen + wide]);
                 pen += wide;
+                run = Some((k, moved));
+                continue;
+            }
+            if let Some((k, was)) = cells.get(i).copied().flatten().and_then(|k| Some((k, old.get(k)?))) {
+                let moved = run.map_or_else(|| (pen - was.pen[0]).round() as i64, |(_, moved)| moved);
+                let from = was.pen[0] + moved as f64;
+                self.new_letter(row, *c, [from, nearby_base(old, from, base)], put)?;
+                pen = from + next_width(k).unwrap_or_else(|| self.advance(row, *c));
+                line.chars.push([from, pen]);
                 run = Some((k, moved));
                 continue;
             }
@@ -1761,6 +1815,8 @@ struct Made {
     clean: Picture,
     taken: Vec<[f32; 3]>,
     mixes: Vec<Mix>,
+    /// How much its longest row still falls, down to across, when that shows.
+    falls: f64,
 }
 
 /// The part of a page `w` pixels wide and `h` high that a row and what crosses it are told apart on: its box, and the page's size.
@@ -2249,6 +2305,10 @@ fn by_face(
     (row.spaced().measured(), look)
 }
 
+/// The share of a row's columns in which its ink goes on above or below it, from which it is no row, but a part of something larger
+/// such as the text around a seal.
+const MOST_CUT: f32 = 0.35;
+
 /// How many of a row's characters the recognition model has to read alike.
 const MIN_READ: f64 = 0.7;
 
@@ -2358,6 +2418,23 @@ fn by_reading(
             widths: Widths::default(),
     };
     Some((row.spaced().measured(), boxes))
+}
+
+/// Which of the letters `was` each of `new` takes the place of, where as many square ones do as were there: between the letters that
+/// stay, `stays`.
+fn cells(was: &[char], new: &[char], stays: &[Option<usize>]) -> Vec<Option<usize>> {
+    let mut out = vec![None; new.len()];
+    let (mut from, mut old) = (0, 0);
+    for at in 0..=new.len() {
+        let end = if at == new.len() { Some(was.len()) } else { stays.get(at).copied().flatten() };
+        let Some(end) = end else { continue };
+        let square = |all: Option<&[char]>| all.is_some_and(|all| all.iter().all(|c| is_cjk(*c)));
+        if end >= old && at - from == end - old && square(new.get(from..at)) && square(was.get(old..end)) {
+            (from..at).zip(old..end).for_each(|(i, k)| out[i] = Some(k));
+        }
+        (from, old) = (at + 1, end + 1);
+    }
+    out
 }
 
 /// How far the middle of a row may be off the line between its ends (heights of the row).
