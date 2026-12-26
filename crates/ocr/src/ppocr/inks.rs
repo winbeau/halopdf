@@ -120,7 +120,12 @@ impl PpOcr {
     fn read_inks(&self, image: &OcrImage, found: &[RotatedRect]) -> Result<Option<(Vec<Line>, bool)>, OcrError> {
         let t = std::time::Instant::now(); // DEV
         let inks = layers(image);
-        eprintln!("DEV layers {:.3} {:?} tangle {:?}", t.elapsed().as_secs_f64(), inks.as_ref().map(|i| i.light.clone()), inks.as_ref().map(|i| tangle(&i.whose, i.width, 0))); // DEV
+        eprintln!(
+            "DEV layers {:.3} {:?} tangle {:?}",
+            t.elapsed().as_secs_f64(),
+            inks.as_ref().map(|i| i.light.clone()),
+            inks.as_ref().map(|i| tangle(&i.whose, i.width, 0))
+        ); // DEV
         if let (Some(inks), Some(dir)) = (&inks, std::env::var_os("HALO_LAYERS")) {
             // DEV
             for (i, layer) in inks.images.iter().enumerate() {
@@ -183,7 +188,8 @@ impl PpOcr {
                 line.sure > TEXT && line.chars.iter().any(|c| c.0.is_alphanumeric()) && !remains
             });
             // Of level text a word that is there twice is no mark.
-            let slanted = |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
+            let slanted =
+                |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
             let (slanted, level): (Vec<_>, Vec<_>) = read.into_iter().partition(slanted);
             let read: Vec<ReadLine> = level.into_iter().chain(compared(slanted, inks, own as u8)).collect();
             read.iter().for_each(|line| told[own].take(&line.at));
@@ -373,7 +379,9 @@ mod tests {
     fn lies(line: &Line, at: &crate::Tilted) -> bool {
         line.words.iter().all(|word| {
             let middle = at.own(word.at().centre());
-            at.degrees_to(&word.at()).abs() < 1.0 && (middle[1] - 0.5 * at.size[1]).abs() < 0.25 * at.size[1] && (0.0..at.size[0]).contains(&middle[0])
+            at.degrees_to(&word.at()).abs() < 1.0
+                && (middle[1] - 0.5 * at.size[1]).abs() < 0.25 * at.size[1]
+                && (0.0..at.size[0]).contains(&middle[0])
         })
     }
 
@@ -412,7 +420,14 @@ mod tests {
     fn a_number_that_is_another_in_each_copy_stays() {
         let mut page = page();
         for i in 0..6 {
-            page.set(&format!("COPY NO {}", 341 + 17 * i), [60.0 + 370.0 * f64::from(i % 3), 310.0 + 262.0 * f64::from(i / 3)], -30.0, 50.0, [130, 130, 134], 1.0);
+            page.set(
+                &format!("COPY NO {}", 341 + 17 * i),
+                [60.0 + 370.0 * f64::from(i % 3), 310.0 + 262.0 * f64::from(i / 3)],
+                -30.0,
+                50.0,
+                [130, 130, 134],
+                1.0,
+            );
         }
         let texts: Vec<String> = read(&page).iter().map(Line::text).collect();
         assert_eq!(texts[..5], TEXT, "{texts:?}");

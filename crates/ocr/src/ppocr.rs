@@ -330,13 +330,16 @@ impl PpOcr {
         };
         let mut letters = [0; 4];
         lines.iter().filter(|line| line.letters() >= SHORT).for_each(|line| letters[quarter(line)] += line.letters());
-        let Some(page) = (1..4).max_by_key(|k| letters[*k]).filter(|k| 10 * letters[*k] > 3 * letters.iter().sum::<usize>()) else { return Ok(lines) };
+        let Some(page) = (1..4).max_by_key(|k| letters[*k]).filter(|k| 10 * letters[*k] > 3 * letters.iter().sum::<usize>()) else {
+            return Ok(lines);
+        };
         for line in lines.iter_mut().filter(|line| quarter(line) != page) {
             let by = page + 4 - quarter(line);
             let (w, h) = if by % 2 == 0 { (line.at.width(), line.at.height()) } else { (line.at.height(), line.at.width()) };
             let own = directions::falls(&line.at);
             // One found as good as level is so.
-            let level = line.line.words.iter().all(|w| w.tilt.is_none()) && own.abs() < (0.25 * line.at.height() / line.at.width()).atan().to_degrees();
+            let level =
+                line.line.words.iter().all(|w| w.tilt.is_none()) && own.abs() < (0.25 * line.at.height() / line.at.width()).atan().to_degrees();
             let falls = if level { 90.0 * page as f32 } else { own + 90.0 * by as f32 };
             let at = directions::laid(&RotatedRect::new(line.at.center(), line.at.up_axis(), w, h), falls);
             let again = self.reading(image, at, true)?;

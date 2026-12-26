@@ -185,7 +185,10 @@ mod tests {
             assert!(own.is_some() == to.is_some() && own.zip(to).is_none_or(|(a, b)| (a - b).abs() < 0.2), "{slanted:?}");
         }
         assert_eq!(all(&[(90.4, 700.0), (89.8, 600.0), (93.0, 100.0)]), [Some(90.0); 3], "a page on its side");
-        assert!(all(&[(2.0, 900.0), (2.1, 800.0), (0.0, 100.0)]).iter().all(|own| own.is_some_and(|own| (own - 2.05).abs() < 0.1)), "one scanned askew");
+        assert!(
+            all(&[(2.0, 900.0), (2.1, 800.0), (0.0, 100.0)]).iter().all(|own| own.is_some_and(|own| (own - 2.05).abs() < 0.1)),
+            "one scanned askew"
+        );
         assert!(all(&[(15.0, 160.0)])[0].is_some_and(|own| (own - 15.0).abs() < 0.01), "one that is alone keeps its own");
     }
 

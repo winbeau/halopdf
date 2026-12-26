@@ -374,7 +374,8 @@ mod tests {
         let primary = vec![Line { words: vec![word("SARNPLE", 60.0)] }];
         let around = Word::new("garbage", at.bounds().map(|v| v as f32), "tesseract").with_confidence(99.0);
         let centre = at.centre();
-        let on = Word::new("l/", [centre[0] - 6.0, centre[1] - 6.0, centre[0] + 6.0, centre[1] + 6.0].map(|v| v as f32), "tesseract").with_confidence(99.0);
+        let on = Word::new("l/", [centre[0] - 6.0, centre[1] - 6.0, centre[0] + 6.0, centre[1] + 6.0].map(|v| v as f32), "tesseract")
+            .with_confidence(99.0);
         let beside = Word::new("text", [300.0, 300.0, 340.0, 312.0], "tesseract").with_confidence(99.0);
         let merged = rover_merge(primary.clone(), vec![Line { words: vec![around, on, beside] }], "tesseract");
         let texts: Vec<&str> = words(&merged).iter().map(|w| w.text.as_str()).collect();

@@ -137,14 +137,20 @@ pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<Read
     out
 }
 
-/// The clearest line of the text that is there most often, give or take a letter or a number that counts the copies.
+/// The clearest line of the text that is there most often: word for word, or if there is none, give or take a letter or a number
+/// that counts the copies.
 fn clearest(lines: &[ReadLine], sheet: &Sheet) -> Option<usize> {
     let fit = |line: &&ReadLine| line.chars.len() >= SHORTEST && line.sure > 85.0 && !line.copy;
+    let same = |a: &ReadLine, b: &ReadLine| a.chars.iter().map(|c| c.0).eq(b.chars.iter().map(|c| c.0));
     let alike = |a: &ReadLine, b: &ReadLine| {
         let (long, short) = (a.chars.len().max(b.chars.len()), a.chars.len().min(b.chars.len()));
         3 * short >= 2 * long && 3 * in_both(&a.chars, &b.chars).len() >= 2 * long
     };
-    let counts: Vec<usize> = lines.iter().map(|line| if fit(&line) { lines.iter().filter(fit).filter(|other| alike(line, other)).count() } else { 0 }).collect();
+    let count = |other: &dyn Fn(&ReadLine, &ReadLine) -> bool| -> Vec<usize> {
+        let of = |line: &ReadLine| lines.iter().filter(fit).filter(|own| other(line, own)).count();
+        lines.iter().map(|line| if fit(&line) { of(line) } else { 0 }).collect()
+    };
+    let counts = Some(count(&same)).filter(|counts| counts.iter().any(|n| *n > 1)).unwrap_or_else(|| count(&alike));
     let open = |line: &ReadLine| {
         let tilted = directions::tilted(&line.at);
         let within = tilted.corners().iter().all(|[x, y]| sheet.at([*x as f32, *y as f32]).is_some());
@@ -227,7 +233,8 @@ impl Mark {
     /// How far `other` is from the mark, by the characters they have in common.
     fn away(&self, other: &ReadLine) -> Option<[f32; 2]> {
         let middle = |line: &ReadLine, i: usize| line.chars.get(i).map(|(_, _, [a, b])| 0.5 * (a + b) - 0.5 * line.at.width());
-        let mut along: Vec<f32> = in_both(&self.line.chars, &other.chars).into_iter().filter_map(|(i, k)| Some(middle(other, k)? - middle(&self.line, i)?)).collect();
+        let mut along: Vec<f32> =
+            in_both(&self.line.chars, &other.chars).into_iter().filter_map(|(i, k)| Some(middle(other, k)? - middle(&self.line, i)?)).collect();
         along.sort_by(f32::total_cmp);
         let along = along.get(along.len() / 2)?;
         let to = directions::point(&other.at, *along, 0.0);
@@ -419,9 +426,13 @@ impl Mark {
             // The part of the word that is on the page.
             let edge = |i: usize, end: usize| f64::from(self.line.chars[i].2[end] - self.line.chars[all.start].2[0]);
             let whole = edge(all.end - 1, 1).max(1e-3);
-            let (from, to) = (if own.start == all.start { 0.0 } else { edge(own.start, 0) / whole }, if own.end == all.end { 1.0 } else { edge(own.end - 1, 1) / whole });
+            let (from, to) = (
+                if own.start == all.start { 0.0 } else { edge(own.start, 0) / whole },
+                if own.end == all.end { 1.0 } else { edge(own.end - 1, 1) / whole },
+            );
             let part = frame.part([from * frame.size[0], 0.0, to * frame.size[0], frame.size[1]]);
-            let part = halopdf_geom::Tilted { origin: [part.origin[0] + f64::from(found.shift[0]), part.origin[1] + f64::from(found.shift[1])], ..part };
+            let part =
+                halopdf_geom::Tilted { origin: [part.origin[0] + f64::from(found.shift[0]), part.origin[1] + f64::from(found.shift[1])], ..part };
             let letters = &chars[own.start - best.start..own.end - best.start];
             let sure = letters.iter().map(|c| c.1).sum::<f32>() / letters.len() as f32;
             line.push(Word::tilted(letters.iter().map(|c| c.0).collect::<String>(), part, &word.source).with_confidence(100.0 * sure));

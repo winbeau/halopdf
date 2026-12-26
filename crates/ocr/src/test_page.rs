@@ -33,7 +33,10 @@ impl Page {
     /// A ring around `centre`.
     pub fn ring(&mut self, centre: [f64; 2], radius: f64, width: f64, ink: [u8; 3]) {
         let round = |radius: f64, way: f64| {
-            (0..120).map(|k| (way * f64::from(k) * 3.0).to_radians().sin_cos()).map(|(s, c)| [centre[0] + radius * c, centre[1] + radius * s]).collect()
+            (0..120)
+                .map(|k| (way * f64::from(k) * 3.0).to_radians().sin_cos())
+                .map(|(s, c)| [centre[0] + radius * c, centre[1] + radius * s])
+                .collect()
         };
         self.fill(&[round(radius + 0.5 * width, 1.0), round(radius - 0.5 * width, -1.0)], ink, 1.0);
     }
