@@ -543,7 +543,8 @@ fn shares(taken: [f32; 3], a: [f32; 3], b: [f32; 3]) -> [f32; 2] {
     }
 }
 
-fn hue(a: [f32; 3], b: [f32; 3]) -> f32 {
+/// How alike the colours of two inks are: 1 for one colour, however strong each is.
+pub(super) fn hue(a: [f32; 3], b: [f32; 3]) -> f32 {
     a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>() / (length(a) * length(b)).max(1e-4)
 }
 
@@ -551,6 +552,9 @@ fn hue(a: [f32; 3], b: [f32; 3]) -> f32 {
 const HUE: f32 = 0.95;
 /// Where a line's ink covers more of a pixel than this, what is under it is not to be seen.
 const COVERS: f32 = 0.55;
+/// Where it covers less than this, what is under it is seen as well as beside it; the more it covers beyond, the more that goes
+/// by what is beside.
+const SEEN: f32 = 0.1;
 
 impl<'a> Layers<'a> {
     /// The inks around the line in `line`, whose characters are in `cells` across. `None` when there is none but its own: then
@@ -675,6 +679,7 @@ impl<'a> Layers<'a> {
         let given = drawn.as_ref().map(|drawn| if is_over { drawn.mix.clone() } else { drawn.mix.with_dark(self.middle(), drawn.solid) });
         if let Some(light) = self.light {
             let mut blind = hidden.clone();
+            let mut half_seen: Vec<(usize, f32, [f32; 3])> = Vec::new();
             // Where nothing of the other ink is seen near a letter, there is none under it.
             let by_colour = hue(light, self.strong) < HUE;
             let own = |i: usize| !by_colour && drawn.as_ref().is_some_and(|drawn| length(drawn.taken[i]) > 0.02);
@@ -695,11 +700,12 @@ impl<'a> Layers<'a> {
                         under[i] = gate(seen);
                         continue;
                     }
-                    blind[i] |= much > COVERS;
-                    if covers[i] && !blind[i] {
+                    blind[i] |= much > SEEN;
+                    if covers[i] && much < COVERS {
                         // The more of the pixel the line's ink covers, the less exactly the rest of it is known.
                         let rest = sub(paper[i], mix.without(i, picture.px[i], drawn.taken[i]));
-                        under[i] = if length(rest) > faint + 0.12 * much { rest } else { [0.0; 3] };
+                        let rest = if length(rest) > faint + 0.12 * much { rest } else { [0.0; 3] };
+                        if blind[i] { half_seen.push((i, 1.0 - (much - SEEN) / (COVERS - SEEN), rest)) } else { under[i] = rest }
                     }
                 }
             } else {
@@ -720,6 +726,9 @@ impl<'a> Layers<'a> {
             }
             let holes: Vec<usize> = (0..w * h).filter(|i| covers[*i] && blind[*i]).filter(wanted).collect();
             go_on(&mut under, w, &blind, &holes, length(light), (1.1 * high) as usize);
+            for (i, share, rest) in half_seen {
+                under[i] = [0, 1, 2].map(|c: usize| share * rest[c] + (1.0 - share) * under[i][c]);
+            }
             if drawn.is_some() {
                 let guessed: Vec<usize> = (0..w * h).filter(|i| covers[*i] && lit[*i] && self.seen[*i].is_none()).filter(wanted).collect();
                 smooth(&mut under, w, &guessed);

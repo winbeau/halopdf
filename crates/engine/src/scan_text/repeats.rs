@@ -4,6 +4,7 @@
 use halopdf_geom::Tilted;
 use halopdf_render::PageInfo;
 
+use super::layers::hue;
 use super::pixels::{length, sub};
 use super::slant::{Pixels, Scan, cubic};
 
@@ -93,17 +94,18 @@ impl Repeats {
         sub(self.paper(p), self.page.colour(p[1] as usize * self.page.w + p[0] as usize))
     }
 
-    /// Whether nothing but paper and ink no stronger than `most` is around `p`.
-    fn clear(&self, p: [f64; 2], most: f32) -> bool {
+    /// Whether nothing but paper and ink like `light`, no stronger than `most`, is around `p`.
+    fn clear(&self, p: [f64; 2], (light, most): ([f32; 3], f32)) -> bool {
         const AROUND: [[f64; 2]; 9] =
             [[0.0, 0.0], [3.0, 0.0], [-3.0, 0.0], [0.0, 3.0], [0.0, -3.0], [2.0, 2.0], [-2.0, 2.0], [2.0, -2.0], [-2.0, -2.0]];
-        AROUND.iter().map(|d| [p[0] + d[0], p[1] + d[1]]).all(|p| self.holds(p) && length(self.taken(p)) < most)
+        let alike = |taken: [f32; 3]| length(taken) < 0.15 || hue(taken, light) > 0.92;
+        AROUND.iter().map(|d| [p[0] + d[0], p[1] + d[1]]).all(|p| self.holds(p) && length(self.taken(p)) < most && alike(self.taken(p)))
     }
 
     /// What the ink of the marks, which takes `light` where it is whole, takes at the points `wanted` of the page, as other
     /// copies show it. `None` where none does.
     pub(super) fn seen(&self, wanted: &[[f64; 2]], light: [f32; 3]) -> Vec<Option<[f32; 3]>> {
-        let most = 1.3 * length(light) + 0.05;
+        let most = (light, 1.3 * length(light) + 0.05);
         let mut out = vec![None; wanted.len()];
         for all in &self.marks {
             for (own, at) in all.iter().enumerate() {
@@ -147,7 +149,7 @@ impl Repeats {
     }
 
     /// Where the copy `other` of the mark `own` lies so that the ink of their `part` is alike, and how far apart it still is.
-    fn beside(&self, own: &Tilted, other: &Tilted, part: [f64; 4], most: f32) -> Option<(f32, Tilted)> {
+    fn beside(&self, own: &Tilted, other: &Tilted, part: [f64; 4], most: ([f32; 3], f32)) -> Option<(f32, Tilted)> {
         let step = ((part[3] - part[1]) / 28.0).max(1.0);
         let (columns, rows) = (((part[2] - part[0]) / step) as usize, ((part[3] - part[1]) / step) as usize);
         let points = (0..rows).flat_map(|j| (0..columns).map(move |i| [part[0] + (i as f64 + 0.5) * step, part[1] + (j as f64 + 0.5) * step]));
@@ -171,7 +173,7 @@ impl Repeats {
                     continue;
                 }
                 let other = length(sub(self.paper(q), between(&self.page, q)));
-                if other < most {
+                if other < most.1 {
                     let (v, other) = ((v - GRAIN).max(0.0), (other - GRAIN).max(0.0));
                     (off, all, count) = (off + (v - other).abs(), all + v.max(other), count + 1);
                 }
