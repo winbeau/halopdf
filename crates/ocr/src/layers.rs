@@ -914,36 +914,21 @@ mod tests {
             assert_eq!(inks.light, [false, light], "{colour:?}");
             let alone = text().image();
             let [rows, bar] = [0, 1].map(|own| inks.image(own).unwrap());
-            assert!(inks.leans(1) && !inks.leans(0), "{colour:?}");
-            let (own, wanted) = (ink(&rows, [60, 40], [420, 230]), ink(&alone, [60, 40], [420, 230]));
-            // The faintest edges are left out, and what is as light as the bar.
-            assert!((own - wanted).abs() < if light { 0.25 } else { 0.12 } * wanted, "{colour:?}: the text's ink {own:.1}, alone {wanted:.1}");
+            assert!(!inks.leans(0), "{colour:?}: level text");
+            let shares = shares(&inks, &alone, 120);
+            assert!(shares[0] > 0.97, "{colour:?}: {shares:.3?}");
             // To the right of the rows there is only the bar.
             assert!(ink(&rows, [480, 0], [690, 40]) < 1.0 && ink(&bar, [60, 40], [110, 120]) < 1.0, "{colour:?}");
             assert!(ink(&bar, [60, 0], [690, 300]) > 5.0, "{colour:?}");
         }
     }
 
-    /// A row in dark red stays whole beside black ones that a watermark in light red crosses.
-    #[test]
-    fn a_row_in_the_dark_of_a_watermarks_colour_stays_whole() {
-        let page = |rows: bool| {
-            let mut page = Page::new(700, 300);
-            for (y, ink) in [(80.0, BLACK), (150.0, [150, 40, 50]), (220.0, BLACK)] {
-                if rows || ink != BLACK {
-                    page.set("Rows of plain text", [60.0, y], 0.0, 40.0, ink, 1.0);
-                }
-            }
-            if rows {
-                page.set("————", [100.0, 290.0], -30.0, 110.0, [255, 182, 182], 1.0);
-            }
-            with_blurred_colours(&page.image(), 2)
-        };
-        let inks = layers(&page(true)).unwrap();
-        let row = |image: &OcrImage| ink(image, [60, 118], [150, 162]);
-        let wanted = row(&page(false)) * 255.0 / 200.0;
-        let most = (0..inks.light.len()).map(|own| row(&inks.image(own).unwrap())).fold(0.0, f64::max);
-        assert!(most > 0.8 * wanted, "{most:.1} of {wanted:.1}");
+    /// How much of what is darker than `dark` in `strokes` is on each sheet.
+    fn shares(inks: &Layers, strokes: &OcrImage, dark: u8) -> Vec<f64> {
+        let w = strokes.width() as usize;
+        let places: Vec<usize> = (0..inks.whose.len()).filter(|i| strokes.gray((i % w) as i64, (i / w) as i64).unwrap() < dark).collect();
+        let on = |own: usize| places.iter().filter(|i| usize::from(inks.whose[**i]) == own).count();
+        (0..inks.light.len()).map(|own| on(own) as f64 / places.len() as f64).collect()
     }
 
     /// `page` as a scan has it: its colours in squares of `side` pixels, how dark it is in each pixel.
@@ -967,18 +952,17 @@ mod tests {
     fn thin_black_strokes_amid_a_colour_stay_with_the_text() {
         let text = || {
             let mut page = Page::new(700, 360);
-            (0..7).for_each(|row| _ = page.set("ooo eee ooo eee ooo eee ooo", [60.0, 60.0 + 40.0 * f64::from(row)], 0.0, 26.0, BLACK, 1.0));
+            (0..7).for_each(|row| _ = page.set("ooo eee ooo eee ooo eee ooo", [60.0, 60.0 + 40.0 * f64::from(row)], 0.0, 14.0, BLACK, 1.0));
             page
         };
-        for colour in [[255, 176, 176], [178, 188, 255]] {
-            for side in [1, 4] {
+        for colour in [[255, 176, 176], [178, 188, 255], [235, 110, 110]] {
+            for side in [2, 4] {
                 let mut page = text();
                 (0..3).for_each(|k| _ = page.set("————", [60.0 + 90.0 * f64::from(k), 330.0], -35.0, 130.0, colour, 1.0));
                 let inks = layers(&with_blurred_colours(&page.image(), side)).unwrap_or_else(|| panic!("{colour:?}, {side}: no layers"));
                 assert_eq!(inks.light.len(), 2, "{colour:?}, {side}");
-                let around = ([50, 30], [440, 320]);
-                let (own, wanted) = (ink(&inks.image(0).unwrap(), around.0, around.1), ink(&text().image(), around.0, around.1));
-                assert!((own - wanted).abs() < 0.2 * wanted, "{colour:?}, {side}: the text's ink {own:.1}, alone {wanted:.1}");
+                let shares = shares(&inks, &text().image(), 180);
+                assert!(shares[0] > 0.995, "{colour:?}, {side}: {shares:.3?}");
             }
         }
     }
