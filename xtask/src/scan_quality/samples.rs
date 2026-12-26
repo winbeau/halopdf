@@ -216,6 +216,9 @@ pub(super) fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
     let mut out = vec![certificate(set)?];
     let (book, bold) = (set.face(SONGTI_BOOK, 36.0)?, set.face(SONGTI_BOLD, 36.0)?);
     let beside = Change(5, "三天", "五天");
+    // What nothing crosses is read and changed as ever, and as fast.
+    let clean = plain_sheet(rows(&PROSE, &book, [130.0, 190.0], 92.0));
+    out.push(Case { name: "no marks", ppi: 150.0, sheet: clean, changes: vec![beside, Change(3, "合格", "优秀")], typed: None });
     let dense = mark("内部资料请勿外传", set.face(SONGTI_BOLD, 40.0)?, [134, 134, 138], 1.0, -30.0, [500.0, 560.0]);
     let changes = [Change(1, "不能", "不得"), Change(3, "合格", "优秀"), Change(5, "参加", "出席")];
     out.push(marked(
@@ -243,7 +246,7 @@ pub(super) fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
         &changes,
         &[("单位", "公司"), ("内部", "外部"), ("使用", "参考")],
     )?);
-    for case in out.iter_mut().skip(2) {
+    for case in out.iter_mut().filter(|c| c.name.ends_with("over the text")) {
         case.sheet.over = true;
         case.sheet.rows[3].ink = [186, 30, 36];
     }
