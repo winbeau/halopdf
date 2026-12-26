@@ -21,6 +21,7 @@
 pub mod confidence;
 mod directions;
 mod layers;
+mod marks;
 pub mod merge;
 mod ppocr;
 pub mod preprocess;

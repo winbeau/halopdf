@@ -14,6 +14,7 @@ use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Tilted, Word};
 use crate::layers::{self, Layers};
+use crate::marks::{self, ReadLine};
 use crate::{directions, stacked};
 
 /// The files, as ATTRIBUTION.toml names them, each with its SHA-256: nothing else is loaded.
@@ -141,14 +142,14 @@ impl PpOcr {
     }
 
     /// The lines of text on `image`, unordered: their boxes, as they lie. With `falls`, the page is looked at turned back by so
-    /// many degrees, so that lines that fall by as much are level.
-    fn detect(&self, image: &OcrImage, falls: f32) -> Result<Vec<RotatedRect>, OcrError> {
+    /// many degrees, so that lines that fall by as much are level; at `scale` at most of its size.
+    fn detect(&self, image: &OcrImage, falls: f32, scale: f64) -> Result<Vec<RotatedRect>, OcrError> {
         let (w, h) = (image.width() as usize, image.height() as usize);
         let whole = RotatedRect::new(PointF::from_yx(h as f32 / 2.0, w as f32 / 2.0), Vec2::from_yx(-1.0, 0.0), w as f32, h as f32);
         let (sin, cos) = falls.to_radians().sin_cos();
         let (wide, high) = (whole.width() * cos.abs() + whole.height() * sin.abs(), whole.width() * sin.abs() + whole.height() * cos.abs());
         let view = if falls == 0.0 { whole } else { RotatedRect::new(whole.center(), Vec2::from_yx(-cos, sin), wide, high) };
-        let shrink = (DETECT_PIXELS / (f64::from(view.width()) * f64::from(view.height()))).sqrt().min(1.0);
+        let shrink = (DETECT_PIXELS / (f64::from(view.width()) * f64::from(view.height()))).sqrt().min(scale);
         let side = |v: f32| ((f64::from(v) * shrink / STRIDE as f64).round() as usize).max(1) * STRIDE;
         let (dw, dh) = (side(view.width()), side(view.height()));
         let input = sample(image, &view, (dw, dh), dw, &DETECTOR, falls != 0.0);
@@ -245,8 +246,19 @@ impl PpOcr {
 
     /// The text on `image`, line by line in reading order.
     pub fn recognize(&self, image: &OcrImage) -> Result<Vec<Line>, OcrError> {
-        let found = whole_rows(self.detect(image, 0.0)?.iter().map(upright).collect());
+        let found = whole_rows(self.detect(image, 0.0, 1.0)?.iter().map(upright).collect());
         if let Some(inks) = layers::layers(image) {
+            // DEV
+            if let Some(dir) = std::env::var_os("HALO_LAYERS") {
+                for (i, layer) in inks.images.iter().enumerate() {
+                    let mut raw = Vec::new();
+                    raw.extend(image.width().to_le_bytes());
+                    raw.extend(image.height().to_le_bytes());
+                    raw.extend(layer.rgba().chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
+                    std::fs::write(Path::new(&dir).join(format!("layer{i}.rgb")), raw).ok();
+                }
+            }
+            // DEV
             return self.recognize_inks(image, found, &inks);
         }
         let (mut lines, mut ends) = (Vec::new(), Ends::default());
@@ -256,42 +268,73 @@ impl PpOcr {
         Ok(arranged(lines))
     }
 
-    /// The text on a page whose inks cross: that of each ink with the others taken off, and what else was `found` on the page as
-    /// it is.
+    /// The text on a page whose inks cross: that of each sheet, and what else was `found` on the page as it is.
     fn recognize_inks(&self, image: &OcrImage, found: Vec<RotatedRect>, inks: &Layers) -> Result<Vec<Line>, OcrError> {
-        let mut lines: Vec<(usize, ReadLine)> = Vec::new();
+        let mut lines: Vec<ReadLine> = Vec::new();
         let mut ends = Ends::default();
         let mut told = Told { inks, taken: vec![false; inks.whose.len()] };
-        for (own, layer) in inks.layers.iter().enumerate() {
-            let boxes = self.detect_turned(&layer.image)?;
+        for (own, sheet) in inks.images.iter().enumerate() {
+            let boxes = self.detect_turned(sheet, inks.light[own])?;
+            let mut read = Vec::new();
             for (at, laid) in boxes.iter().zip(directions::settled(&boxes)) {
-                if let Some(line) = self.line(&layer.image, at, laid, &mut ends)?.filter(|l| l.sure > 50.0) {
-                    told.take(&line.at, own as u8);
-                    lines.push((own, line));
+                let Some(line) = self.line(sheet, at, laid, &mut ends)?.filter(|l| l.sure > 50.0) else { continue };
+                // What is left of dark print's thin strokes lies as that does, and under it.
+                let remains = inks.light[own] && {
+                    let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
+                    directions::covered(&line.at, same) > 0.6
+                };
+                if !remains {
+                    read.push(line);
                 }
             }
+            let read = marks::compared(read, inks, own as u8);
+            read.iter().for_each(|line| told.take(&line.at, own as u8));
+            lines.extend(read);
         }
         let rest: Vec<RotatedRect> = found.into_iter().filter(|at| told.share(at) < 0.5).collect();
         for (at, laid) in rest.iter().zip(directions::settled(&rest)) {
-            if let Some(line) = self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > 50.0) {
-                lines.push((usize::MAX, line));
-            }
+            lines.extend(self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > 50.0));
         }
-        Ok(lines.into_iter().map(|(_, l)| l.line).collect())
+        Ok(arranged(lines))
     }
 
-    /// The lines on `image`, looked for once more with the page turned as most of its slanted lines lie, which finds them whole.
-    fn detect_turned(&self, image: &OcrImage) -> Result<Vec<RotatedRect>, OcrError> {
-        let first = whole_rows(self.detect(image, 0.0)?.iter().map(upright).collect());
-        let Some(falls) = directions::directions(&first).into_iter().next().filter(|falls| falls.abs() > 5.0) else { return Ok(first) };
-        let turned = whole_rows(self.detect(image, falls)?.iter().map(upright).collect());
-        let aside = |at: &RotatedRect| ((directions::falls(at) - falls + 45.0).rem_euclid(90.0) - 45.0).abs() > 8.0;
-        let (other, alike): (Vec<_>, Vec<_>) = first.into_iter().partition(|at| at.width() >= 3.0 * at.height() && aside(at));
-        let mut out: Vec<RotatedRect> = turned.into_iter().filter(|at| directions::covered(at, other.iter()) < 0.5).collect();
-        let missed: Vec<RotatedRect> = alike.into_iter().filter(|at| directions::covered(at, out.iter()) < 0.5).collect();
-        out.extend(other);
-        out.extend(missed);
-        Ok(out)
+    /// The lines on a sheet, also those of large letters, which look like text only from further away. When most are slanted,
+    /// they are looked for with the page turned as they lie, which finds them whole. On a sheet of `light` print that is likely.
+    fn detect_turned(&self, image: &OcrImage, light: bool) -> Result<Vec<RotatedRect>, OcrError> {
+        let look = |falls: f32, scale: f64| -> Result<Vec<RotatedRect>, OcrError> {
+            Ok(whole_rows(self.detect(image, falls, scale)?.iter().map(upright).collect()))
+        };
+        let slanted = |lines: &[RotatedRect]| directions::directions(lines).into_iter().next().filter(|falls| falls.abs() > 5.0);
+        let mut lines = look(0.0, if light { 0.5 } else { 1.0 })?;
+        match slanted(&lines) {
+            Some(falls) => {
+                let mut heights: Vec<f32> = lines.iter().map(RotatedRect::height).collect();
+                heights.sort_by(f32::total_cmp);
+                let small = heights.get(heights.len() / 4).copied().unwrap_or(0.0);
+                let near = look(falls, f64::from(48.0 / small.max(1.0)).clamp(0.4, 1.0))?;
+                let aside = |at: &RotatedRect| ((directions::falls(at) - falls + 45.0).rem_euclid(90.0) - 45.0).abs() > 8.0;
+                let (other, alike): (Vec<_>, Vec<_>) = lines.into_iter().partition(|at| at.width() >= 3.0 * at.height() && aside(at));
+                lines = near.into_iter().filter(|at| directions::covered(at, other.iter()) < 0.5).collect();
+                let missed: Vec<RotatedRect> = alike.into_iter().filter(|at| directions::covered(at, lines.iter()) < 0.5).collect();
+                lines.extend(other);
+                lines.extend(missed);
+            }
+            None if light => lines = look(0.0, 1.0)?,
+            None => {}
+        }
+        for scale in [1.0 / 3.0, 1.0 / 9.0] {
+            for large in look(0.0, scale)?.into_iter().filter(|at| f64::from(at.height()) * scale > 32.0) {
+                // The letters it is of may have been found one by one.
+                let part = |at: &&RotatedRect| directions::covered(at, std::iter::once(&large)) > 0.7;
+                let inside: Vec<&RotatedRect> = lines.iter().filter(part).collect();
+                let letters = inside.iter().all(|at| at.height() > 0.6 * large.height() && at.width() < 0.8 * large.width());
+                if letters && directions::covered(&large, lines.iter().filter(|at| !part(at))) < 0.5 {
+                    lines.retain(|at| !part(&at));
+                    lines.push(large);
+                }
+            }
+        }
+        Ok(lines)
     }
 
     /// Read the line found in `at`, which lies as `laid` says when it isn't level. `None` when it says nothing.
@@ -345,7 +388,10 @@ impl PpOcr {
     fn reading(&self, image: &OcrImage, at: RotatedRect, slanted: bool) -> Result<ReadLine, OcrError> {
         let (read, strip) = self.read(image, &at)?;
         let sure = 100.0 * read.iter().map(|r| r.sure).sum::<f32>() / read.len().max(1) as f32;
-        Ok(ReadLine { line: Line { words: words(&strip.spaced(read), &at, &strip, slanted) }, at, sure })
+        let read = strip.spaced(read);
+        let places = spans(&read).into_iter().zip(&read).filter(|(_, r)| !r.char.is_whitespace());
+        let chars = places.map(|((from, to), r)| (r.char, r.sure, [from * at.width(), to * at.width()])).collect();
+        Ok(ReadLine { line: Line { words: words(&read, &at, &strip, slanted) }, at, sure, chars, copy: false })
     }
 
     /// Whether the characters of the column `line` stand upright, one under the other: side by side they say the same.
@@ -375,13 +421,6 @@ impl PpOcr {
         let x = |t: f32| (left - pad + t * at.width()).clamp(left, right);
         Some(spans(&read).into_iter().zip(&read).map(|((a, b), r)| (r.char, [x(a), top, x(b), bottom])).collect())
     }
-}
-
-/// A line, the box it was read in and how sure its characters are on average, 0–100.
-struct ReadLine {
-    line: Line,
-    at: RotatedRect,
-    sure: f32,
 }
 
 impl ReadLine {
@@ -864,17 +903,21 @@ fn words(read: &[Read], at: &RotatedRect, strip: &Strip, slanted: bool) -> Vec<W
     boxed.into_iter().zip(sure).map(placed).collect()
 }
 
+/// How far two directions are apart (degrees).
+fn turned(a: f32, b: f32) -> f32 {
+    ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
+}
+
 /// `lines` in reading order: those that lie as most of the text does, then the others, those of each direction by themselves.
 fn arranged(lines: Vec<ReadLine>) -> Vec<Line> {
     /// Lines within this lie the same way (degrees).
     const ALIKE: f32 = 10.0;
-    let apart = |a: f32, b: f32| ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs();
     let falls = |l: &Line| l.words.first().and_then(|w| w.tilt).map_or(0.0, |at| at.along[1].atan2(at.along[0]).to_degrees() as f32);
     // Each direction and how many characters lie so.
     let mut ways: Vec<(f32, usize)> = Vec::new();
     for line in &lines {
         let (own, letters) = (falls(&line.line), line.letters());
-        match ways.iter_mut().find(|(way, _)| apart(own, *way) < ALIKE) {
+        match ways.iter_mut().find(|(way, _)| turned(own, *way) < ALIKE) {
             Some((_, count)) => *count += letters,
             None => ways.push((own, letters)),
         }
@@ -883,7 +926,7 @@ fn arranged(lines: Vec<ReadLine>) -> Vec<Line> {
     let mut rest: Vec<Line> = lines.into_iter().map(|l| l.line).collect();
     let mut out = Vec::with_capacity(rest.len());
     for (way, _) in ways {
-        let (own, others) = rest.into_iter().partition(|l| apart(falls(l), way) < ALIKE);
+        let (own, others) = rest.into_iter().partition(|l| turned(falls(l), way) < ALIKE);
         out.extend(in_order(own, way));
         rest = others;
     }

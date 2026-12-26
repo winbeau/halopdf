@@ -5,24 +5,18 @@
 
 use crate::OcrImage;
 
-/// One ink of a page.
-pub(crate) struct Layer {
-    /// The page with this ink alone, as strong as black on white.
-    pub(crate) image: OcrImage,
-    /// Whether it is the darkest there is, as text mostly is.
-    pub(crate) darkest: bool,
-}
-
-/// The inks of a page that cross one another.
+/// The inks of a page that cross one another, those that don't on one sheet.
 pub(crate) struct Layers {
-    pub(crate) layers: Vec<Layer>,
-    /// Of each pixel, which of `layers` its ink is; [`NONE`] for paper, [`OTHER`] for ink that crosses none.
+    /// The page with the ink of each sheet alone, as strong as black on white. The first has the darkest ink, as text mostly is.
+    pub(crate) images: Vec<OcrImage>,
+    /// Whether the ink of each is light print, such as a watermark.
+    pub(crate) light: Vec<bool>,
+    /// Of each pixel, which sheet its ink is on, or [`NONE`].
     pub(crate) whose: Vec<u8>,
     pub(crate) width: usize,
 }
 
 pub(crate) const NONE: u8 = u8::MAX;
-pub(crate) const OTHER: u8 = u8::MAX - 1;
 
 /// How much darker than its paper a pixel is, of 255, in red, green and blue.
 type Dark = [u8; 3];
@@ -35,6 +29,28 @@ const LEAST: f32 = 0.01;
 const LIGHTER: f32 = 0.74;
 /// Print fades out within so many pixels.
 const EDGE: usize = 2;
+/// Inks that touch in fewer places than this don't cross.
+const TOUCHES: u32 = 40;
+
+/// An ink: its colour, 0 for grey and black, whether it is the light print of that colour, and how dark it is.
+#[derive(Clone, Copy, Debug)]
+struct Ink {
+    family: u8,
+    light: bool,
+    level: f32,
+}
+
+impl Ink {
+    /// Whether nothing is seen of `under` where this ink lies too.
+    fn hides(&self, under: &Ink) -> bool {
+        match (self.family, under.family) {
+            (0, _) => self.level > under.level,
+            // Black is seen through any colour.
+            (_, 0) if !under.light => false,
+            _ => self.level > 0.8 * under.level,
+        }
+    }
+}
 
 /// The inks of `image`, when some of them cross.
 pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
@@ -52,74 +68,70 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
     let hues = hues(&dark, &core, w);
     let depth = {
         let levels = core.iter().filter(|i| hue_of(around(&dark, **i, w), &hues).is_none()).map(|i| dark[*i as usize]);
-        share_from_top(levels.map(|d| d[0].min(d[1]).min(d[2])), 0.05)
+        share_from_top(levels.map(|d| d[0].min(d[1]).min(d[2])), 0.02)
     };
-    // The colour of each pixel's ink, 0 for grey and black, and how much there is of it.
-    let ink: Vec<(u8, u8)> = dark
+    // The colour of each pixel's ink and how much there is of it.
+    let much: Vec<(u8, u8)> = dark
         .iter()
-        .enumerate()
-        .map(|(i, d)| {
-            let (least, most) = (d[0].min(d[1]).min(d[2]), most[i]);
-            if most <= faint {
+        .zip(&most)
+        .map(|(d, most)| {
+            let least = d[0].min(d[1]).min(d[2]);
+            if *most <= faint {
                 return (NONE, 0);
             }
             // Black stays black under any ink that is seen through.
             if f32::from(least) > 0.55 * depth {
                 return (0, least);
             }
-            match hue_of(d.map(f32::from), &hues) {
-                Some(hue) => (hue as u8 + 1, most),
-                None => (0, least.max(faint)),
-            }
+            hue_of(d.map(f32::from), &hues).map_or((0, least.max(faint)), |hue| (hue as u8 + 1, *most))
         })
         .collect();
     let pieces = Pieces::of(&most, w, faint);
-    let families = hues.len() + 1;
-    let mut splits = Vec::with_capacity(families);
-    for family in 0..families as u8 {
-        splits.push(split(&ink, &core, &pieces, &most, w, family));
-    }
-    // Which ink each pixel is: of each colour the dark print first, then the light.
-    let mut index = vec![[OTHER; 2]; families];
-    let mut inks: Vec<(u8, Option<bool>, f32)> = Vec::new();
-    for (family, split) in splits.iter().enumerate() {
+    let mut inks: Vec<Ink> = Vec::new();
+    // Of each colour, which ink its dark print is and its light print, and how dark the light print gets.
+    let mut index = vec![([NONE; 2], 0u8); hues.len() + 1];
+    for (family, index) in index.iter_mut().enumerate() {
+        let split = split(&much, &core, &pieces, &most, w, family as u8);
+        index.1 = split.cut;
         for (light, level) in [(false, split.level), (true, split.light)] {
             if let Some(level) = level.filter(|_| inks.len() < MOST) {
-                index[family][usize::from(light)] = inks.len() as u8;
-                inks.push((family as u8, split.light.map(|_| light), level));
+                index.0[usize::from(light)] = inks.len() as u8;
+                inks.push(Ink { family: family as u8, light, level });
             }
         }
     }
     if inks.len() < 2 {
         return None;
     }
-    let near = near_dark(&ink, &splits, w);
-    let whose: Vec<u8> = ink
+    let mut whose: Vec<u8> = much
         .iter()
-        .zip(&near)
-        .map(|((family, much), near)| match splits.get(*family as usize) {
-            None => NONE,
-            Some(split) if split.light.is_some() && *much <= split.cut => match *near {
-                // The edge of dark print, not light print.
-                NONE => index[*family as usize][1],
-                near => index[near as usize][0],
-            },
-            Some(_) => index[*family as usize][0],
-        })
+        .map(|(family, much)| index.get(*family as usize).map_or(NONE, |(own, cut)| own[usize::from(*much <= *cut && own[1] != NONE)]))
         .collect();
-    let crossed = crossing(&whose, &core, &pieces, inks.len());
-    let kept: Vec<usize> = (0..inks.len()).filter(|i| crossed[*i]).collect();
-    if kept.len() < 2 {
+    edges(&mut whose, &much, &inks, w);
+    let touching = touching(&whose, &core, w, inks.len());
+    if !tangled(&whose, &core, &pieces, inks.len()) {
         return None;
     }
-    let darkest = kept.iter().copied().filter(|i| inks[*i].0 == 0).max_by(|a, b| inks[*a].2.total_cmp(&inks[*b].2)).unwrap_or(kept[0]);
-    let layers = kept.iter().map(|own| alone(&ink, &whose, &inks, *own, image)).collect::<Option<Vec<_>>>()?;
-    let layers = layers.into_iter().zip(&kept).map(|(image, own)| Layer { image, darkest: *own == darkest }).collect();
-    let renamed = |v: u8| match v {
-        NONE => NONE,
-        v => kept.iter().position(|k| *k == v as usize).map_or(OTHER, |at| at as u8),
-    };
-    Some(Layers { layers, whose: whose.into_iter().map(renamed).collect(), width: w })
+    // The darkest first; each goes on the first sheet that has nothing it touches.
+    let mut order: Vec<usize> = (0..inks.len()).collect();
+    order.sort_by(|a, b| (inks[*a].light, inks[*a].family != 0).cmp(&(inks[*b].light, inks[*b].family != 0)).then(inks[*b].level.total_cmp(&inks[*a].level)));
+    let mut sheets: Vec<Vec<usize>> = Vec::new();
+    for own in order {
+        let free = |sheet: &&mut Vec<usize>| sheet.iter().all(|other| touching[own][*other] < TOUCHES && inks[own].light == inks[*other].light);
+        match sheets.iter_mut().find(free) {
+            Some(sheet) => sheet.push(own),
+            None => sheets.push(vec![own]),
+        }
+    }
+    if sheets.len() < 2 {
+        return None;
+    }
+    let images = sheets.iter().map(|sheet| alone(&much, &whose, &inks, sheet, image)).collect::<Option<Vec<_>>>()?;
+    let sheet_of = |ink: u8| sheets.iter().position(|sheet| sheet.contains(&(ink as usize))).map_or(NONE, |at| at as u8);
+    let sheet_of: Vec<u8> = (0..=u8::MAX).map(sheet_of).collect();
+    whose.iter_mut().for_each(|v| *v = sheet_of[*v as usize]);
+    let light = sheets.iter().map(|sheet| sheet.iter().all(|i| inks[*i].light)).collect();
+    Some(Layers { images, light, whose, width: w })
 }
 
 /// How dark each pixel of `image` is against the paper around it.
@@ -355,7 +367,7 @@ fn split(ink: &[(u8, u8)], core: &[u32], pieces: &Pieces, most: &[u8], w: usize,
     if count < 120 || (count as f32) < LEAST * core.len() as f32 {
         return Split::default();
     }
-    let level = share_from_top(core.iter().filter(own).map(|i| ink[*i as usize].1), 0.05);
+    let level = share_from_top(core.iter().filter(own).map(|i| ink[*i as usize].1), 0.02);
     let limit = (LIGHTER * level) as u8;
     let mut darkest = vec![0u8; pieces.boxes.len()];
     let mut foreign = vec![0i32; pieces.boxes.len()];
@@ -390,6 +402,11 @@ fn split(ink: &[(u8, u8)], core: &[u32], pieces: &Pieces, most: &[u8], w: usize,
     };
     let (light, high) = (share(0.5).unwrap_or(0) as f32, share(0.95).unwrap_or(0) as f32);
     let cut = (high + 10.0).min(0.5 * (high + level)) as u8;
+    let print = core.iter().filter(own).filter(|i| ink[**i as usize].1 > cut).count();
+    // A few dark places aren't print of their own.
+    if (print as f32) < (LEAST * core.len() as f32).max(120.0) {
+        return Split { level: Some(light), light: None, cut: 0 };
+    }
     Split { level: Some(level), light: Some(light), cut }
 }
 
@@ -405,75 +422,85 @@ fn even(most: &[u8], i: usize, w: usize) -> bool {
         .all(|k| most[*k].abs_diff(own) < 16)
 }
 
-/// Of each pixel, the colour of the dark print it is beside, or [`NONE`].
-fn near_dark(ink: &[(u8, u8)], splits: &[Split], w: usize) -> Vec<u8> {
-    let mut near: Vec<u8> = ink
-        .iter()
-        .map(|(family, much)| match splits.get(*family as usize) {
-            Some(split) if *much > split.cut && split.level.is_some() => *family,
-            _ => NONE,
+/// Give the ink where print fades out to the print it is the edge of: dark print beside it, or else any.
+fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
+    let firm = |i: usize| inks.get(whose[i] as usize).filter(|ink| f32::from(much[i].1) >= 0.6 * ink.level);
+    let near = |light: bool| {
+        let mut near: Vec<u8> = (0..whose.len()).map(|i| if firm(i).is_some_and(|ink| light || !ink.light) { whose[i] } else { NONE }).collect();
+        near.chunks_exact_mut(w).for_each(|row| {
+            let from = row.to_vec();
+            for (x, own) in row.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
+                *own = darkest(from[x.saturating_sub(EDGE)..(x + EDGE + 1).min(w)].iter().copied(), inks);
+            }
+        });
+        let from = near.clone();
+        for (i, own) in near.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
+            let beside = (1..=EDGE).flat_map(|k| [i.checked_sub(k * w), Some(i + k * w)]).flatten();
+            *own = darkest(beside.filter_map(|k| from.get(k)).copied(), inks);
+        }
+        near
+    };
+    let (dark, any) = (near(false), near(true));
+    let own: Vec<u8> = (0..whose.len())
+        .map(|i| match (whose[i], firm(i)) {
+            (NONE, _) => NONE,
+            (own, Some(ink)) if !ink.light || dark[i] == NONE => own,
+            (own, None) if dark[i] == NONE => if any[i] == NONE { own } else { any[i] },
+            _ => dark[i],
         })
         .collect();
-    // Along the rows, then down the columns.
-    for row in near.chunks_exact_mut(w) {
-        spread(row);
-    }
-    let from = near.clone();
-    for (i, own) in near.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
-        let beside = (1..=EDGE).flat_map(|k| [i.checked_sub(k * w), Some(i + k * w)]).flatten();
-        *own = beside.filter_map(|k| from.get(k)).copied().find(|v| *v != NONE).unwrap_or(NONE);
-    }
-    near
+    whose.copy_from_slice(&own);
 }
 
-fn spread(row: &mut [u8]) {
-    let from = row.to_vec();
-    for (x, own) in row.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
-        let near = from[x.saturating_sub(EDGE)..(x + EDGE + 1).min(from.len())].iter();
-        *own = near.copied().find(|v| *v != NONE).unwrap_or(NONE);
-    }
+/// The darkest of `some`.
+fn darkest(some: impl Iterator<Item = u8>, inks: &[Ink]) -> u8 {
+    let level = |v: u8| inks.get(v as usize).map_or(-1.0, |ink| ink.level);
+    some.fold(NONE, |best, v| if v != NONE && level(v) > level(best) { v } else { best })
 }
 
-/// Which inks touch another.
-fn crossing(whose: &[u8], core: &[u32], pieces: &Pieces, inks: usize) -> Vec<bool> {
+/// In how many places the middle of one ink's print is beside another's.
+fn touching(whose: &[u8], core: &[u32], w: usize, inks: usize) -> Vec<Vec<u32>> {
+    const REACH: usize = 4;
+    let mut out = vec![vec![0; inks]; inks];
+    for i in core.iter().map(|i| *i as usize) {
+        let own = whose[i] as usize;
+        let beside = [i.checked_sub(REACH), Some(i + REACH), i.checked_sub(REACH * w), Some(i + REACH * w)];
+        for other in beside.into_iter().flatten().filter_map(|k| whose.get(k)).map(|v| *v as usize).filter(|v| *v != own) {
+            if own < inks && other < inks {
+                out[own][other] += 1;
+                out[other][own] += 1;
+            }
+        }
+    }
+    out
+}
+
+/// Whether the print of different inks hangs together.
+fn tangled(whose: &[u8], core: &[u32], pieces: &Pieces, inks: usize) -> bool {
     let mut counts = vec![[0u32; MOST]; pieces.boxes.len()];
     for i in core {
         if let Some(n) = counts[pieces.of[*i as usize] as usize].get_mut(whose[*i as usize] as usize) {
             *n += 1;
         }
     }
-    let mut out = vec![0; inks];
-    for counts in counts {
-        for a in 0..inks {
-            let others = (0..inks).filter(|b| *b != a).map(|b| counts[b]).sum::<u32>();
-            out[a] += counts[a].min(others).min(200);
-        }
-    }
-    out.into_iter().map(|n| n >= 60).collect()
+    let both = |counts: &[u32; MOST]| {
+        let (all, most) = counts[..inks].iter().fold((0, 0), |(all, most), n| (all + n, most.max(*n)));
+        (all - most).min(200)
+    };
+    counts.iter().map(both).sum::<u32>() >= 60
 }
 
-/// The page with ink `own` alone, black on white.
-fn alone(ink: &[(u8, u8)], whose: &[u8], inks: &[(u8, Option<bool>, f32)], own: usize, image: &OcrImage) -> Option<OcrImage> {
+/// The page with the inks of `sheet` alone, black on white.
+fn alone(much: &[(u8, u8)], whose: &[u8], inks: &[Ink], sheet: &[usize], image: &OcrImage) -> Option<OcrImage> {
     let w = image.width() as usize;
-    let (family, _, level) = inks[own];
-    let covers = |other: u8| {
-        let Some((theirs, _, dark)) = inks.get(other as usize) else { return false };
-        match (family, *theirs) {
-            (_, 0) => *dark > level,
-            (0, _) => false,
-            _ => *dark > 0.8 * level,
-        }
-    };
-    let covers: Vec<bool> = (0..=255u8).map(|v| v as usize != own && covers(v)).collect();
-    let strength = 220.0 / level.max(1.0);
-    let mut much: Vec<u8> = Vec::with_capacity(ink.len());
-    let mut hidden = Vec::with_capacity(ink.len());
-    for ((_, amount), whose) in ink.iter().zip(whose) {
-        much.push(if *whose as usize == own { (f32::from(*amount) * strength).min(255.0) as u8 } else { 0 });
-        hidden.push(covers[*whose as usize]);
-    }
-    fill(&mut much, &hidden, w);
-    let rgba = much.iter().flat_map(|v| [255 - v, 255 - v, 255 - v, 255]).collect();
+    // How much stronger each ink is made, none for one that isn't on the sheet, and whether it hides what is.
+    let strength: Vec<f32> = (0..=255).map(|v| if sheet.contains(&v) { 220.0 / inks[v].level.max(1.0) } else { 0.0 }).collect();
+    let hides = |v: usize| !sheet.contains(&v) && inks.get(v).is_some_and(|ink| sheet.first().is_some_and(|own| ink.hides(&inks[*own])));
+    let hides: Vec<bool> = (0..=255).map(hides).collect();
+    let mut print: Vec<u8> = much.iter().zip(whose).map(|((_, much), whose)| (f32::from(*much) * strength[*whose as usize]).min(255.0) as u8).collect();
+    let hidden: Vec<bool> = whose.iter().map(|v| hides[*v as usize]).collect();
+    fill(&mut print, &hidden, w);
+    let rgba = print.iter().flat_map(|v| [255 - v, 255 - v, 255 - v, 255]).collect();
     OcrImage::new(image.width(), image.height(), rgba).ok()
 }
 
