@@ -263,7 +263,7 @@ impl PpOcr {
             return self.recognize_inks(image, found, &inks);
         }
         let (mut lines, mut ends) = (Vec::new(), Ends::default());
-        for (at, own) in found.iter().zip(directions::settled(&found)) {
+        for (at, own) in found.iter().zip(directions::settled(image, &found)) {
             lines.extend(self.line(image, at, own, &mut ends)?);
         }
         Ok(arranged(lines))

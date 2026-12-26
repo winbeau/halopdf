@@ -60,7 +60,7 @@ impl PpOcr {
         let mut slanted = false;
         for (own, sheet) in inks.images.iter().enumerate().skip(1) {
             let glance = self.glance(sheet)?;
-            for (at, laid) in glance.lines.iter().zip(directions::settled(&glance.lines)) {
+            for (at, laid) in glance.lines.iter().zip(directions::settled(sheet, &glance.lines)) {
                 if slanted || laid.is_none() || !Held::of(inks, at, own).crossed() {
                     continue;
                 }
@@ -88,7 +88,7 @@ impl PpOcr {
                 }
             };
             let mut read = Vec::new();
-            for (at, laid) in boxes.iter().zip(directions::settled(&boxes)) {
+            for (at, laid) in boxes.iter().zip(directions::settled(sheet, &boxes)) {
                 let Some(line) = self.line(sheet, at, laid, &mut ends)?.filter(|l| l.sure > TEXT) else { continue };
                 // What is left of dark print's thin strokes lies as that does, and under it.
                 let remains = inks.light[own] && {
@@ -111,7 +111,7 @@ impl PpOcr {
             2 * taken >= all
         };
         let rest: Vec<RotatedRect> = found.into_iter().filter(|at| !known(at)).collect();
-        for (at, laid) in rest.iter().zip(directions::settled(&rest)) {
+        for (at, laid) in rest.iter().zip(directions::settled(image, &rest)) {
             lines.extend(self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > TEXT));
         }
         Ok(arranged(lines))
@@ -122,7 +122,7 @@ impl PpOcr {
     fn mended(&self, image: &OcrImage, found: &[RotatedRect], inks: &Layers, others: &[Glance]) -> Result<Vec<Line>, OcrError> {
         let mut ends = Ends::default();
         let mut lines = Vec::with_capacity(found.len());
-        for (at, laid) in found.iter().zip(directions::settled(found)) {
+        for (at, laid) in found.iter().zip(directions::settled(image, found)) {
             let Some(line) = self.line(image, at, laid, &mut ends)? else { continue };
             let sheets = inks.images.iter().enumerate().map(|(own, sheet)| (Held::of(inks, &line.at, own), sheet));
             let own = sheets.max_by_key(|(held, _)| held.own).filter(|(held, _)| line.sure < 97.0 && held.crossed());
@@ -155,7 +155,7 @@ impl PpOcr {
     /// Put the lines in `boxes` of sheet `own` that other ink crosses among `lines`, in the place of the pieces of them.
     fn put_in(&self, lines: &mut Vec<ReadLine>, boxes: &[RotatedRect], inks: &Layers, own: usize, ends: &mut Ends) -> Result<(), OcrError> {
         let said = |line: &ReadLine| line.sure * line.chars.len() as f32;
-        for (at, laid) in boxes.iter().zip(directions::settled(boxes)) {
+        for (at, laid) in boxes.iter().zip(directions::settled(&inks.images[own], boxes)) {
             // Found as well as this, or as a part of a longer one.
             let whole = lines.iter().any(|line| directions::covered(at, std::iter::once(&line.at)) > 0.7);
             if whole || !Held::of(inks, at, own).crossed() {

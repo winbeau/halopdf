@@ -4,6 +4,8 @@
 use halopdf_geom::Tilted;
 use rten_imageproc::{PointF, RotatedRect, Vec2};
 
+use crate::OcrImage;
+
 /// Lines that fall or climb by less are level (degrees): a slope of 0.015, up to which an edit sets letters as they are, too.
 const LEVEL: f32 = 0.86;
 /// Lines this much longer than high have a direction of their own.
@@ -82,19 +84,61 @@ pub(crate) fn directions(lines: &[RotatedRect]) -> Vec<f32> {
     found.into_iter().map(middle).map(|own| if own.abs() < LEVEL { 0.0 } else { own }).collect()
 }
 
-/// Each of `lines` laid as those like it, and `None` in the place of a level one, which is right as it was found.
-pub(crate) fn settled(lines: &[RotatedRect]) -> Vec<Option<RotatedRect>> {
+/// How much further than its box `at` says the text of a short line in `image` falls (degrees): the way its ink is gathered in
+/// the fewest rows. A box around a few letters fits their outline rather than their rows.
+fn gathered(image: &OcrImage, at: &RotatedRect) -> f32 {
+    /// The most the box is off, and the steps tried (degrees).
+    const MOST: i32 = 16;
+    const STEP: f32 = 0.25;
+    let (w, h) = (at.width(), at.height());
+    let step = (w * h / 12000.0).sqrt().max(1.0);
+    let (columns, rows) = ((w / step) as usize, (h / step) as usize);
+    let place = |i: usize| (((i % columns) as f32 + 0.5) * step - 0.5 * w, ((i / columns) as f32 + 0.5) * step - 0.5 * h);
+    let grey = |i: usize| {
+        let (u, v) = place(i);
+        let p = point(at, u, v);
+        image.gray(p.x as i64, p.y as i64).unwrap_or(255)
+    };
+    let greys: Vec<u8> = (0..columns * rows).map(grey).collect();
+    let mut sorted = greys.clone();
+    sorted.sort_unstable();
+    let Some(paper) = sorted.get(sorted.len() / 2).copied() else { return 0.0 };
+    let ink: Vec<(f32, f32, f32)> =
+        greys.iter().enumerate().map(|(i, v)| (place(i).0, place(i).1, f32::from(v.abs_diff(paper)))).filter(|(.., much)| *much > 40.0).collect();
+    let rows_of = |degrees: f32| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let mut sums = vec![0.0f32; 2 * rows + 2];
+        for (u, v, much) in &ink {
+            let row = (v * cos - u * sin) / step + rows as f32;
+            let (whole, part) = (row.max(0.0) as usize, row.max(0.0).fract());
+            for (row, share) in [(whole, 1.0 - part), (whole + 1, part)] {
+                if let Some(sum) = sums.get_mut(row) {
+                    *sum += share * much;
+                }
+            }
+        }
+        sums.iter().map(|sum| sum * sum).sum::<f32>()
+    };
+    let tried = (-MOST..=MOST).map(|k| STEP * k as f32).map(|degrees| (degrees, rows_of(degrees)));
+    let best = tried.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.abs().total_cmp(&a.0.abs())));
+    best.filter(|(degrees, sharp)| degrees.abs() < STEP * MOST as f32 && *sharp > 1.02 * rows_of(0.0)).map_or(0.0, |(degrees, _)| degrees)
+}
+
+/// Each of `lines` of `image` laid as those like it, and `None` in the place of a level one, which is right as it was found.
+pub(crate) fn settled(image: &OcrImage, lines: &[RotatedRect]) -> Vec<Option<RotatedRect>> {
     let known = directions(lines);
+    let first = known.first().copied();
     let settle = |line: &RotatedRect| {
         let (w, h, own) = (line.width(), line.height(), falls(line));
         let quarter = ((own + 45.0) / 90.0).floor() * 90.0;
         let rest = own - quarter;
         // Its ends may be a quarter of its height off. A square has no direction.
         let sure = if w < 1.5 * h { 45.0 } else { (0.25 * h / w).atan().to_degrees().clamp(1.0, 8.0) };
-        let to = known.iter().copied().find(|k| off(rest, *k) <= sure).or_else(|| (rest.abs() <= sure.max(LEVEL)).then_some(0.0)).unwrap_or(rest);
+        let known = known.iter().copied().find(|k| off(rest, *k) <= sure).or_else(|| (rest.abs() <= sure.max(LEVEL)).then_some(0.0));
+        let to = known.unwrap_or_else(|| if w < 2.0 * LONG * h { rest + gathered(image, line) } else { rest });
         // The nearest of the same direction a quarter turn on.
         let turned = to + ((own - to) / 90.0).round() * 90.0;
-        let turned = if w < 1.5 * h && known.first().is_some_and(|k| *k != 0.0) { to } else { turned };
+        let turned = if w < 1.5 * h && first.is_some_and(|k| k != 0.0) { to } else { turned };
         (turned.rem_euclid(360.0) != 0.0).then(|| laid(line, turned))
     };
     lines.iter().map(settle).collect()
@@ -106,6 +150,10 @@ mod tests {
 
     fn line(degrees: f32, w: f32, h: f32) -> RotatedRect {
         laid(&RotatedRect::new(PointF::from_yx(300.0, 400.0), Vec2::from_yx(-1.0, 0.0), w, h), degrees)
+    }
+
+    fn white() -> OcrImage {
+        OcrImage::new(900, 700, vec![255; 900 * 700 * 4]).unwrap()
     }
 
     #[test]
@@ -126,7 +174,7 @@ mod tests {
     fn short_lines_lie_as_the_long_ones() {
         let all = |falls: &[(f32, f32)]| -> Vec<Option<f32>> {
             let lines: Vec<RotatedRect> = falls.iter().map(|(degrees, w)| line(*degrees, *w, 40.0)).collect();
-            settled(&lines).iter().map(|at| at.as_ref().map(super::falls)).collect()
+            settled(&white(), &lines).iter().map(|at| at.as_ref().map(super::falls)).collect()
         };
         assert_eq!(all(&[(0.2, 900.0), (-0.3, 700.0), (3.0, 120.0), (-5.0, 80.0)]), [None; 4]);
         let slanted = all(&[(-34.9, 700.0), (-35.1, 700.0), (-33.0, 150.0), (0.1, 900.0), (55.5, 500.0)]);
@@ -136,6 +184,19 @@ mod tests {
         assert_eq!(all(&[(90.4, 700.0), (89.8, 600.0), (93.0, 100.0)]), [Some(90.0); 3], "a page on its side");
         assert!(all(&[(2.0, 900.0), (2.1, 800.0), (0.0, 100.0)]).iter().all(|own| own.is_some_and(|own| (own - 2.05).abs() < 0.1)), "one scanned askew");
         assert!(all(&[(15.0, 160.0)])[0].is_some_and(|own| (own - 15.0).abs() < 0.01), "one that is alone keeps its own");
+    }
+
+    /// The box around two letters fits their outline. Their rows say how they lie.
+    #[test]
+    fn a_few_letters_lie_as_their_strokes_do() {
+        let mut page = crate::tests::test_image::Page::new(900, 700);
+        let at = page.set("EFH", [300.0, 450.0], -30.0, 200.0, [20, 20, 20], 1.0);
+        let [x, y] = at.centre().map(|v| v as f32);
+        for off in [-2.5f32, 0.0, 1.75] {
+            let found = laid(&RotatedRect::new(PointF::from_yx(y, x), Vec2::from_yx(-1.0, 0.0), 420.0, 170.0), -30.0 + off);
+            let own = settled(&page.image(), &[found])[0].as_ref().map(falls);
+            assert!(own.is_some_and(|own| (own + 30.0).abs() < 0.3), "{off}: {own:?}");
+        }
     }
 
     #[test]

@@ -41,7 +41,7 @@ fn scan(rows: &[Row], under: &[Row], askew: f64) -> Arc<Vec<u8>> {
         .build();
     let mut session = Session::new();
     let id = session.open("text.pdf", None, Arc::new(bytes), None).unwrap();
-    let png = export::Exporter::new(session.get(id).unwrap()).png(0, DPI as f32).unwrap();
+    let png = export::Exporter::new(session.get(id).unwrap()).png(0, DPI).unwrap();
     session.create_from_images_with_resolution(&[("scan.png".into(), png)], ImageResolution::Dpi(DPI)).unwrap()
 }
 
