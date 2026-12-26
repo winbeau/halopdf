@@ -26,7 +26,7 @@ pub(super) struct Ink {
 /// From this share of another ink on, what is strongest of one can be mistaken for it.
 pub(super) const NEARLY_AS_DARK: f32 = 0.5;
 /// How much darker than it usually is a worn mark is in places. An even one is darker by a tenth.
-const WORN: f32 = 1.4;
+const WORN: f32 = 1.25;
 
 /// Whether how the inks of a row, `own`, and of those that cross it, `others`, look alone doesn't tell them apart: a mark is worn and
 /// as dark as text in places, or a seal is nearly as strong as what is written over it.

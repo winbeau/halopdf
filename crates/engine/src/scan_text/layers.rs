@@ -1042,7 +1042,9 @@ impl<'a> Layers<'a> {
         // The soft edge of a stroke gets fainter as its blur has it. What is stronger, where another row is, is that one's.
         let whole: Vec<bool> = (0..w * h).map(|i| own[i] && strength[i] > WHOLE * length(strong)).collect();
         let far = if worn { distance(&whole, w, 2 * rim) } else { Vec::new() };
-        let most: Vec<f32> = far.iter().zip(&in_theirs).map(|(far, theirs)| if *theirs { edge_at(*far, blur as f32) } else { f32::MAX }).collect();
+        // Inside a stroke and right beside it there is as much as there is.
+        let most = |(far, theirs): (&f32, &bool)| if *theirs && *far > 1.0 { edge_at(*far, blur as f32) + 0.05 } else { f32::MAX };
+        let most: Vec<f32> = far.iter().zip(&in_theirs).map(most).collect();
         let (paper, seen) = (Arc::new(paper), vec![None; w * h]);
         Some(Layers {
             picture,
