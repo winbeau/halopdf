@@ -44,7 +44,7 @@ use fit::{Among, CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
 use layers::{Colours, Layers, Mix};
 use prints::{Print, RowPrint, Sketch};
 use repeats::Repeats;
-use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, lift};
+use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, grown, lift};
 use sight::{Sight, Stale};
 use slant::{Pixels, Scan, Turn};
 use strip::{PlacedRow, Strip};
@@ -235,8 +235,8 @@ pub struct ScanText {
     own: Vec<bool>,
     /// What the phrase's letters take from the paper, put together as they were.
     taken: Vec<[f32; 3]>,
-    /// How other ink and the phrase's go together where they cross, when some does.
-    mix: Option<Mix>,
+    /// How other ink and the phrase's go together where they cross, for each row that some does.
+    mixes: Vec<Mix>,
     rows: Vec<Row>,
     /// What stays where it is when the one row of the phrase gets longer or shorter.
     held: Anchor,
@@ -532,7 +532,7 @@ const MAX_DRAWN: f64 = 4096.0;
 
 /// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
 /// same place of a page as large, so its pixels are scaled as they will be.
-fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+pub(crate) fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
     let [left, top, right, bottom] = set.rect;
     let at = |v: f64| v * f64::from(scale);
     let [mut x0, mut y0, mut x1, mut y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
@@ -870,7 +870,9 @@ impl ScanText {
         let forced = face.is_some();
         let found = std::cell::RefCell::new(Print::default());
         let read = Self::of_print(on, block, &rows, (face, known.as_deref()), (plain, &found));
-        if let Some(sight) = on.sight.filter(|_| known.is_none() && !forced) {
+        let crossed = |print: &Print| print.rows.iter().map(|row| row.crossed).collect::<Vec<_>>();
+        let same = known.as_ref().is_some_and(|known| read.is_err() || crossed(known) == crossed(&found.borrow()));
+        if let Some(sight) = on.sight.filter(|_| !same && !forced) {
             let print = read.as_ref().map(|_| Arc::new(found.into_inner())).map_err(|why| (*why, plain.get()));
             sight.prints.keep(&rows, print);
         }
@@ -1027,7 +1029,7 @@ impl ScanText {
         let (face, faces) = (marks.face.clone(), marks.faces());
         let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
         let made = Self::rows_of(&picture, &own.rows, None, &around, marks.known.map(|print| &print.rows[..]));
-        let (Made { rows: set, own: covered, clean, taken, mix }, print) = made.ok_or(Unread::Unclear)?;
+        let (Made { rows: set, own: covered, clean, taken, mixes }, print) = made.ok_or(Unread::Unclear)?;
         marks.found.replace(Print { along: Some(along), slope: None, rows: print });
         let read = ScanText {
             info: info.clone(),
@@ -1040,7 +1042,7 @@ impl ScanText {
             clean,
             own: covered,
             taken,
-            mix,
+            mixes,
             rows: set,
             held: Anchor::Left,
             stale: None,
@@ -1074,12 +1076,13 @@ impl ScanText {
         };
         // Nearly level, it shows more exactly how far from level it was.
         let (mut turn, mut rows, mut page) = level(slope);
+        let mut exact = slope;
         if around.1.known.is_none() {
             let others = Lies { corner, turn: Some(turn), wide: page.w, scale }.rows(&around.1.rows);
-            let slope = slope + fall(&page, &rows, FINE_STEP, &others, false);
-            (turn, rows, page) = level(slope);
-            around.1.found.replace(Print { slope: Some(slope), ..Print::default() });
+            exact = slope + fall(&page, &rows, FINE_STEP, &others, false);
+            (turn, rows, page) = level(exact);
         }
+        around.1.found.replace(Print { slope: Some(exact), ..Print::default() });
         Self::of_picture(info.clone(), scale, corner, Some(Askew { turn, scan: Scan::of(&scan) }), page, &rows, around).ok().flatten()
     }
 
@@ -1106,8 +1109,8 @@ impl ScanText {
         }
         let whole = |(made, print): (Made, Vec<RowPrint>)| {
             marks.found.borrow_mut().rows = print;
-            let Made { rows, own, clean, taken, mix } = made;
-            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mix, rows, held: Anchor::Left, stale: None }
+            let Made { rows, own, clean, taken, mixes } = made;
+            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mixes, rows, held: Anchor::Left, stale: None }
         };
         Ok(read.map(whole))
     }
@@ -1126,17 +1129,31 @@ impl ScanText {
         let mut rows = Vec::with_capacity(boxed.len());
         let mut prints = Vec::with_capacity(boxed.len());
         let mut like: Option<Arc<Face>> = around.face.clone();
-        let mut mixed = None;
+        let mut mixes = Vec::new();
         let least = if slopes.is_some() { MIN_CONTRAST } else { FAINT_CONTRAST };
         for (index, row) in boxed.iter().enumerate() {
-            let line = slant::around(row);
             let known = known.and_then(|known| known.get(index));
-            // Each row comes off what the rows before it left.
-            let Told { layers, lifted, mix } = told(&clean, row, least, around, known.and_then(|print| print.told.as_ref()))?;
+            // Each row comes off what the rows before it left. What crosses it is told from it close to it only.
+            let area = Area::around(slant::around(row), (page.w, page.h));
+            let part = area.of(&clean);
+            let (near, boxes) = (area.near(around), area.boxes(row));
+            let crossed = inks_of(&part, &boxes, &near).and_then(|layers| {
+                let drawn = known.and_then(|print| print.told.as_ref()).map(|(sketch, colours)| drawn(sketch, colours, &part));
+                let (lifted, mix) = layers.split(drawn)?;
+                Some((layers, lifted, mix))
+            });
             layers::stage("lifted");
-            if let Some(plain) = around.plain.filter(|_| layers.is_some()) {
+            if let Some(plain) = around.plain.filter(|_| crossed.is_some()) {
                 plain.set(false);
             }
+            // What crosses it may have been changed since.
+            let known = known.filter(|print| print.crossed == crossed.is_some());
+            let row = if crossed.is_some() { &boxes } else { row };
+            let line = slant::around(row);
+            let (layers, lifted, mix) = match crossed {
+                Some((layers, lifted, mix)) => (Some(layers), lifted, Some(mix)),
+                None => (None, lift(&clean, line.map(|v| v as f32), least)?, None),
+            };
             // The boxes of recognized words are level even where the page was scanned askew.
             if let Some(slopes) = slopes.as_mut().filter(|_| known.is_none()) {
                 let falls = if short(row) { 0.0 } else { slope(&lifted.ink, line, SLOPE_STEP) };
@@ -1146,7 +1163,8 @@ impl ScanText {
                 }
             }
             let seen = measure(&lifted.ink, row, known.map_or(OFF, |print| print.off))?;
-            let told = Found { lifted, mix, seen, print: known.cloned().unwrap_or(RowPrint { off: OFF, ..RowPrint::default() }) };
+            let new = RowPrint { off: OFF, crossed: mix.is_some(), ..RowPrint::default() };
+            let told = Found { lifted, mix, seen, print: known.cloned().unwrap_or(new) };
             let mut found = match (known, &layers) {
                 (Some(_), _) => told,
                 (None, Some(layers)) => told.looked_for(layers, row, like.as_ref(), around),
@@ -1187,11 +1205,18 @@ impl ScanText {
                     row
                 }
             };
+            layers::stage("set");
             let Found { lifted, mix, print, .. } = found;
-            mixed = mixed.or(mix);
-            own.iter_mut().zip(&lifted.own).for_each(|(a, b)| *a |= b);
-            clean.px = lifted.clean;
-            rows.push(set);
+            if let Some(mix) = mix {
+                area.put(&lifted.own, &mut own, |a, b| *a |= b);
+                area.put(&lifted.clean, &mut clean.px, |a, b| *a = *b);
+                rows.push(set.moved(area.corner()));
+                mixes.push(mix.at(area.0, 0.5 * (line[1] + line[3])));
+            } else {
+                own.iter_mut().zip(&lifted.own).for_each(|(a, b)| *a |= b);
+                clean.px = lifted.clean;
+                rows.push(set);
+            }
             prints.push(print);
         }
         // Set again as it was, a letter gives the same sums.
@@ -1203,13 +1228,13 @@ impl ScanText {
                 }
             });
         }
-        Some((Made { rows, own, clean, taken, mix: mixed }, prints))
+        Some((Made { rows, own, clean, taken, mixes }, prints))
     }
 
     /// Whether the phrase is a plain level one that nothing crosses: a draft that can't be set on the scan can go over a cover then.
     /// Any other has to be refused ([`Unread::NoLetter`]).
     pub fn is_plain(&self) -> bool {
-        self.frame.is_none() && self.mix.is_none()
+        self.frame.is_none() && self.mixes.is_empty()
     }
 
     /// Set `draft` over the scan. `None` when a letter in it is neither in the scan nor in any
@@ -1549,6 +1574,9 @@ impl ScanText {
     /// The page with the ink `taken` off the paper where it is `changed`, as it was scanned.
     fn changed(&self, taken: &[[f32; 3]], mut changed: Vec<bool>) -> Changed {
         let mut px = self.page.px.clone();
+        // At each height the one of the nearest row.
+        let nearest = |y: usize| self.mixes.iter().min_by(|a, b| a.off(y).total_cmp(&b.off(y)));
+        let mixes: Vec<Option<&Mix>> = if self.mixes.is_empty() { Vec::new() } else { (0..self.page.h).map(nearest).collect() };
         let mut other = vec![false; if self.frame.is_some() { px.len() } else { 0 }];
         for (i, page) in px.iter_mut().enumerate().filter(|(i, _)| changed[*i]) {
             let (clean, taken) = (self.clean.px[i], taken[i]);
@@ -1559,7 +1587,8 @@ impl ScanText {
             if let Some(other) = other.get_mut(i) {
                 *other = true;
             }
-            let laid = self.mix.as_ref().map_or_else(|| [0, 1, 2].map(|c| clean[c] - taken[c]), |mix| mix.laid(i, clean, taken));
+            let laid = mixes.get(i / self.page.w).copied().flatten();
+            let laid = laid.map_or_else(|| [0, 1, 2].map(|c| clean[c] - taken[c]), |mix| mix.laid([i % self.page.w, i / self.page.w], clean, taken));
             *page = laid.map(|v| v.clamp(0.0, 1.0));
         }
         // Of a slanted line only the letters that change are turned back.
@@ -1727,35 +1756,80 @@ struct Made {
     own: Vec<bool>,
     clean: Picture,
     taken: Vec<[f32; 3]>,
-    mix: Option<Mix>,
+    mixes: Vec<Mix>,
 }
 
-/// The ink of a row taken off the page; and when other ink crosses it, the inks there and how they go together.
-struct Told<'a> {
-    layers: Option<Layers<'a>>,
-    lifted: Lifted,
-    mix: Option<Mix>,
+/// The part of a page `w` pixels wide and `h` high that a row and what crosses it are told apart on: its box, and the page's size.
+struct Area([usize; 4], (usize, usize));
+
+impl Area {
+    /// Around the row at `line`.
+    fn around(line: [f64; 4], (w, h): (usize, usize)) -> Area {
+        let high = line[3] - line[1];
+        Area(grown(line.map(|v| v as f32), 3.0 * high as f32, 1.6 * high as f32, w, h), (w, h))
+    }
+
+    fn corner(&self) -> [usize; 2] {
+        [self.0[0], self.0[1]]
+    }
+
+    fn size(&self) -> (usize, usize) {
+        (self.0[2] - self.0[0], self.0[3] - self.0[1])
+    }
+
+    fn of(&self, page: &Picture) -> Picture {
+        let [x0, y0, x1, y1] = self.0;
+        Picture { w: x1 - x0, h: y1 - y0, px: (y0..y1).flat_map(|y| page.px[y * page.w + x0..y * page.w + x1].iter().copied()).collect() }
+    }
+
+    fn boxes(&self, row: &BoxedRow) -> BoxedRow {
+        let [x, y] = self.corner().map(|v| v as f64);
+        row.iter().map(|(text, at, joined)| (text.clone(), [at[0] - x, at[1] - y, at[2] - x, at[3] - y], *joined)).collect()
+    }
+
+    /// What is around the row, on the part.
+    fn near<'a>(&'a self, around: &'a Around) -> Near<'a> {
+        let [x, y] = self.corner().map(|v| v as f64);
+        let all = Tilted::level(self.0.map(|v| v as f64));
+        let rows = around.rows.iter().filter(|at| at.overlaps(&all)).map(|at| at.mapped(|p| [p[0] - x, p[1] - y])).collect();
+        Near { rows, elsewhere: around.elsewhere, area: self }
+    }
+
+    /// Give each pixel of `page` on the part what is `part`'s there.
+    fn put<T>(&self, part: &[T], page: &mut [T], give: impl Fn(&mut T, &T)) {
+        let ([x0, y0, ..], (wide, _)) = (self.0, self.1);
+        for (y, row) in part.chunks(self.size().0.max(1)).enumerate() {
+            if let Some(to) = page.get_mut((y0 + y) * wide + x0..) {
+                to.iter_mut().zip(row).for_each(|(a, b)| give(a, b));
+            }
+        }
+    }
 }
 
-/// `known`: the row as it is drawn in its typeface, with the colours of the inks, when that was found before.
-fn told<'a>(page: &'a Picture, row: &BoxedRow, least: f32, around: &Around, known: Option<&(Sketch, Colours)>) -> Option<Told<'a>> {
+/// The other rows around a row, and what other copies of a mark show, on the part of the page around it.
+struct Near<'a> {
+    rows: Vec<Tilted>,
+    elsewhere: Option<layers::Elsewhere<'a>>,
+    area: &'a Area,
+}
+
+/// The inks around `row` on `part`. `None` when there is only its own.
+fn inks_of<'a>(part: &'a Picture, row: &BoxedRow, near: &Near) -> Option<Layers<'a>> {
     let line = slant::around(row).map(|v| v as f32);
     let cells = row.iter().flat_map(|(text, at, _)| {
         let n = text.chars().count().max(1);
         let wide = (at[2] - at[0]) / n as f64;
         (0..n).map(move |k| [at[0] + wide * k as f64, at[0] + wide * (k + 1) as f64].map(|v| v as f32))
     });
-    let mut layers = Layers::of(page, line, &cells.collect::<Vec<_>>(), &around.rows);
+    let mut layers = Layers::of(part, line, &cells.collect::<Vec<_>>(), &near.rows)?;
     layers::stage("inks");
-    if let (Some(layers), Some(elsewhere)) = (&mut layers, around.elsewhere) {
-        layers.look_elsewhere(elsewhere);
+    if let Some(elsewhere) = near.elsewhere {
+        let ([x0, y0], (w, _), (wide, _)) = (near.area.corner(), near.area.size(), near.area.1);
+        let on_page = |at: &[usize], light: [f32; 3]| elsewhere(&at.iter().map(|i| (y0 + i / w) * wide + x0 + i % w).collect::<Vec<_>>(), light);
+        layers.look_elsewhere(&on_page);
         layers::stage("copies");
     }
-    let drawn = known.map(|(sketch, colours)| drawn(sketch, colours, page));
-    match layers.as_ref().and_then(|layers| layers.split(drawn)) {
-        Some((lifted, mix)) => Some(Told { layers, lifted, mix: Some(mix) }),
-        None => Some(Told { layers: None, lifted: lift(page, line, least)?, mix: None }),
-    }
+    Some(layers)
 }
 
 fn drawn<'a>(sketch: &Sketch, colours: &'a Colours, page: &Picture) -> layers::Drawn<'a> {
@@ -1870,8 +1944,20 @@ fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted], between
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));
-    let lifted = long.and_then(|row| Some((slant::around(row), told(page, row, FAINT_CONTRAST, &around, None)?.lifted)));
-    lifted.map_or(0.0, |(long, lifted)| slope_between(&lifted.ink, long, step, between))
+    let lifted = long.and_then(|row| Some((slant::around(row), ink_of(page, row, &around)?)));
+    lifted.map_or(0.0, |(long, (ink, corner))| {
+        let [x, y] = corner.map(|v| v as f64);
+        slope_between(&ink, [long[0] - x, long[1] - y, long[2] - x, long[3] - y], step, between)
+    })
+}
+
+/// The ink of `row` alone, and where the part of `page` it is on starts.
+fn ink_of(page: &Picture, row: &BoxedRow, around: &Around) -> Option<(Field, [usize; 2])> {
+    let area = Area::around(slant::around(row), (page.w, page.h));
+    let (part, row) = (area.of(page), area.boxes(row));
+    let crossed = inks_of(&part, &row, &area.near(around)).and_then(|layers| layers.split(None));
+    let ink = crossed.map(|(lifted, _)| lifted.ink).or_else(|| Some(lift(&part, slant::around(&row).map(|v| v as f32), FAINT_CONTRAST)?.ink))?;
+    Some((ink, area.corner()))
 }
 
 /// Where a row's characters start and end across.
@@ -1924,6 +2010,20 @@ const CROSSED: f64 = 0.955;
 const NEARLY: f64 = 0.8;
 
 impl Row {
+    /// The row on a page of which the picture it was found on starts at `corner`.
+    fn moved(mut self, corner: [usize; 2]) -> Row {
+        let [x, y] = corner.map(|v| v as f64);
+        self.base += y;
+        for old in &mut self.chars {
+            old.pen = [old.pen[0] + x, old.pen[1] + y];
+            if let Some(letter) = &mut old.letter {
+                letter.pen = [letter.pen[0] + x, letter.pen[1] + y];
+                (letter.x, letter.y) = (letter.x + corner[0] as i64, letter.y + corner[1] as i64);
+            }
+        }
+        self
+    }
+
     /// Its letters drawn in its typeface.
     fn sketch(&self) -> Option<Sketch> {
         let letters = self.chars.iter().filter(|o| o.letter.is_some()).map(|old| (old.c, old.pen, self.em_of(old.c), self.colour_at(old.pen[0])));

@@ -291,9 +291,19 @@ fn guess(samples: &[Sample], shapes: &[Shape], (top, bottom): (f64, f64), any_wi
         let moved = ASTRAY.iter().take(if specks { ASTRAY.len() } else { 0 }).map(|by| Setting { base: s.base + by * s.em.down, ..s });
         moved.map(|s| (s, compare(samples, shapes, s))).fold(alone, |best, new| if new.1 > best.1 { new } else { best })
     };
-    let plain = first_guess(samples, shapes, top, bottom, any_width).map(scored);
+    let plain = first_guess(samples, shapes, top, bottom, any_width || specks).map(scored);
+    // Specks make a line look higher than it is: then its letters are as high as they are wide, and it ends where its ink does
+    // above or below.
+    let taller = plain.filter(|(s, _)| specks && s.em.down > 1.02 * s.em.across).map(|(s, _)| {
+        let (high, low) = (shapes.iter().map(|s| s.top).fold(f64::MIN, f64::max), shapes.iter().map(|s| s.bottom).fold(f64::MAX, f64::min));
+        let em = Em { across: s.em.across, down: s.em.across };
+        let bases = [0.5 * (top + bottom) + 0.5 * (high + low) * em.down, top + high * em.down, bottom + low * em.down];
+        bases.map(|base| scored(Setting { em, base, ..s }))
+    });
+    let usual = |s: &Setting| any_width || (0.72..=1.3).contains(&(s.em.across / s.em.down));
+    let plain = plain.filter(|(s, _)| usual(s));
     let apart = apart(samples, shapes, top, bottom).map(scored);
-    plain.into_iter().chain(apart).max_by(|a, b| a.1.total_cmp(&b.1))
+    plain.into_iter().chain(apart).chain(taller.into_iter().flatten()).max_by(|a, b| a.1.total_cmp(&b.1))
 }
 
 /// The guess for letters set apart: the size from how high the line is, and the room that leaves

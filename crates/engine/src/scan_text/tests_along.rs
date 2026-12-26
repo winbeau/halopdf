@@ -144,11 +144,16 @@ fn words(rows: &[Row], off: f64) -> Vec<PlacedWord> {
 }
 
 fn opened(rows: &[Row], grain: f32, off: f64) -> (Session, DocId) {
+    saying(rows, words(rows, off), grain)
+}
+
+/// The page with `rows` on it and `words` in its text layer.
+fn saying(rows: &[Row], words: Vec<PlacedWord>, grain: f32) -> (Session, DocId) {
     let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, &printed(rows, grain)).unwrap();
     let mut s = Session::new();
     let bytes = s.create_from_images_with_resolution(&[("scan.png".into(), png)], crate::ImageResolution::Dpi(150.0)).unwrap();
     let id = s.open("scan.pdf", None, bytes, None).unwrap();
-    s.apply(id, Edit::AddOcrText { page: 0, words: words(rows, off) }).unwrap();
+    s.apply(id, Edit::AddOcrText { page: 0, words }).unwrap();
     (s, id)
 }
 
@@ -506,4 +511,52 @@ fn what_a_line_said_before_goes_with_a_redaction() {
     s.apply(id, Edit::AddAnnotation(mark)).unwrap();
     s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
     assert_eq!(kept(&s), []);
+}
+
+/// A mark over black lines and a red one: what is under its new letters keeps its own colour.
+#[test]
+fn a_mark_over_text_in_two_inks_leaves_both_as_they_are() {
+    let mut rows = marked([0.86, 0.14, 0.14], Ink::Hides(0.34));
+    rows.rotate_left(12);
+    rows[1].colour = [0.78, 0.12, 0.16];
+    let out = changed("over two inks", &rows, 4 + 5, "内部", "外部");
+    assert!(out.error < 0.3 && out.gap <= 0.15, "{out:?}");
+}
+
+/// A letter of a mark that the edge of the page cuts isn't in the text. It is neither changed nor taken for the first one of it.
+#[test]
+fn a_mark_the_edge_of_the_page_cuts_stays_where_it_is() {
+    let whole = Row { em: 44.0, colour: [0.72, 0.72, 0.74], spread: 0.03, ..row("示例单位内部使用", [-30.0, 420.0], -35.0) };
+    let (sin, cos) = whole.falls.to_radians().sin_cos();
+    let first = glyph('示').width * whole.em;
+    let seen = Row { text: "例单位内部使用", at: [whole.at[0] + first * cos, whole.at[1] + first * sin], ..whole };
+    let (mut s, id) = saying(&[whole], words(&[seen], 0.0), 0.0);
+    let before = shown(&s, id);
+    retype(&mut s, id, &seen, "内部", "外部");
+    let after = shown(&s, id);
+    let wanted = printed(&[Row { text: "示例单位外部使用", ..whole }], 0.0);
+    keep("cut by the edge", &[&before, &after, &wanted]);
+    let error = apart(&after, &wanted) / apart(&before, &wanted);
+    println!("cut by the edge: error {error:.3}");
+    assert!(error < 0.2, "{error}");
+}
+
+/// Read ahead, a phrase gives the same as when it is read only once it is opened, and one that is read twice.
+#[test]
+fn a_phrase_read_ahead_is_set_as_one_read_when_it_is_opened() {
+    let mut rows = marked([0.72, 0.72, 0.74], Ink::Hides(1.0));
+    rows.push(row("group meeting notes", [560.0, 130.0], 0.0));
+    rows.push(row("Regional", [900.0, 600.0], 90.0));
+    let (s, id) = opened(&rows, 0.01, 0.0);
+    let (ahead, id_ahead) = opened(&rows, 0.01, 0.0);
+    ahead.get(id_ahead).unwrap().scan_page_job(0).unwrap()();
+    for (index, from, to) in [(13, "选择", "报读"), (5, "内部", "外部"), (16, "notes", "minutes"), (17, "Regional", "Original")] {
+        let set = |s: &Session, id: DocId| {
+            let (block, text) = block(s, id, from, &rows[index]);
+            let read = s.get(id).unwrap().scan_text_job(0, block).unwrap()(&mut |_| ());
+            read.and_then(|read| read.compose(&text.replacen(from, to, 1))).unwrap_or_else(|| panic!("{from}"))
+        };
+        let (now, ahead) = (set(&s, id), set(&ahead, id_ahead));
+        assert!(now == ahead, "{from}: {:?} for {:?}", ahead.rect, now.rect);
+    }
 }

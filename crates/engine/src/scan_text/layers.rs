@@ -28,6 +28,9 @@ pub(super) struct Mix {
     paper: Arc<Vec<[f32; 3]>>,
     /// Which of the darker inks is at each pixel, counted from 1, or 0 for none ([`Colours::others`]).
     which: Arc<Vec<u8>>,
+    /// Where these pixels are on the page: left, top, right, bottom; and the height of the line there.
+    at: [usize; 4],
+    line: f64,
 }
 
 /// The colours of a [`Mix`].
@@ -58,6 +61,25 @@ impl Mix {
         &self.colours
     }
 
+    /// The same, of the part `at` of a page, with the middle of its line `line` pixels below the top of that.
+    pub(super) fn at(self, at: [usize; 4], line: f64) -> Mix {
+        Mix { at, line: at[1] as f64 + line, ..self }
+    }
+
+    /// How far the page's row of pixels `y` is from the line.
+    pub(super) fn off(&self, y: usize) -> f64 {
+        (y as f64 - self.line).abs()
+    }
+
+    /// The page with the line's ink on it at the page's pixel `x`, `y`, where it is `under` without; see [`Mix::laid_at`]. Outside
+    /// the part it was measured on the paper is as at its edge.
+    pub(super) fn laid(&self, [x, y]: [usize; 2], under: [f32; 3], taken: [f32; 3]) -> [f32; 3] {
+        let [x0, y0, x1, y1] = self.at;
+        let inside = (x0..x1).contains(&x) && (y0..y1).contains(&y);
+        let i = (y.clamp(y0, y1.max(y0 + 1) - 1) - y0) * (x1 - x0) + x.clamp(x0, x1.max(x0 + 1) - 1) - x0;
+        self.laid_at(i, under, taken, inside)
+    }
+
     /// How much of a pixel the lighter ink covers, when it takes `taken` from the paper.
     fn covered(&self, taken: [f32; 3]) -> f32 {
         let square = self.colours.light.iter().map(|v| v * v).sum::<f32>().max(1e-4);
@@ -84,6 +106,13 @@ impl Mix {
         self.colours.others.get(usize::from(*self.which.get(i)?).checked_sub(1)?).copied()
     }
 
+    /// The darker ink that looks most like what takes `taken` from the paper of pixel `i`, when that is more than the line's does.
+    fn likely(&self, i: usize, taken: [f32; 3]) -> Option<([f32; 3], [f32; 3])> {
+        let off = |(dark, _): &([f32; 3], [f32; 3])| 1.0 - hue(self.whole(i, *dark), taken);
+        let most = self.colours.others.iter().min_by(|a, b| off(a).total_cmp(&off(b)))?;
+        (length(taken) > 1.2 * length(self.colours.light)).then_some(*most)
+    }
+
     /// What the darker ink looks like at pixel `i` where the page without it is `under`.
     fn dark_on(&self, i: usize, under: [f32; 3]) -> [f32; 3] {
         let covered = self.covered(sub(self.paper[i], under));
@@ -91,7 +120,8 @@ impl Mix {
     }
 
     /// The page at pixel `i` with the line's ink on it, which takes `taken` from bare paper, where it is `under` without.
-    pub(super) fn laid(&self, i: usize, under: [f32; 3], taken: [f32; 3]) -> [f32; 3] {
+    /// `known`: what is there was looked at; else it is told by its colour.
+    fn laid_at(&self, i: usize, under: [f32; 3], taken: [f32; 3], known: bool) -> [f32; 3] {
         let paper = self.paper[i];
         if length(sub(paper, under)) < 0.03 {
             return sub(under, taken);
@@ -100,7 +130,8 @@ impl Mix {
             let (parts, dark) = (self.parts(i, self.colours.dark, taken), self.dark_on(i, under));
             return [0, 1, 2].map(|c: usize| under[c] - parts[c] * (under[c] - dark[c]));
         }
-        let Some((dark, veil)) = self.other(i) else { return sub(under, taken) };
+        let other = if known { self.other(i) } else { self.likely(i, sub(paper, under)) };
+        let Some((dark, veil)) = other else { return sub(under, taken) };
         let (parts, covered) = (self.parts(i, dark, sub(paper, under)), self.covered(taken));
         [0, 1, 2].map(|c: usize| under[c] - taken[c] * (1.0 - parts[c]).max(0.0) + covered * parts[c] * veil[c])
     }
@@ -318,7 +349,7 @@ fn inks(
         }
         // Around letters far larger than what crosses them there is little of that alone. The line's own ink is found where the
         // others cross it as much as beside them.
-        let enough = |area: f32| area > high * high;
+        let enough = |area: f32| area > 0.3 * high * high;
         let (inside, most) = if enough(areas[1]) { (false, 0.9) } else { (true, 2.5) };
         if inside {
             areas[1] += areas[2];
@@ -640,6 +671,8 @@ pub(super) fn hue(a: [f32; 3], b: [f32; 3]) -> f32 {
     a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>() / (length(a) * length(b)).max(1e-4)
 }
 
+/// Ink that lies over the line's has some pixels at least this dark, as a share of what it usually is.
+const DEEP: f32 = 0.6;
 /// Inks less alike than this are told apart by their colour in every pixel.
 const HUE: f32 = 0.95;
 /// Where a line's ink covers more of a pixel than this, what is under it is not to be seen.
@@ -663,9 +696,7 @@ impl<'a> Layers<'a> {
         let faint = LEAST.max(OUT_OF_NOISE * plane.noise);
         let inside = |i: usize| (near[0]..near[2]).contains(&(i % w)) && (near[1]..near[3]).contains(&(i / w));
         // The paper, by what is bare of it.
-        let rough = |(i, c): (usize, &[f32; 3])| if inside(i) { length(sub(plane.at(i % w, i / w), *c)) } else { 0.0 };
-        let rough: Vec<f32> = picture.px.iter().enumerate().map(rough).collect();
-        let inked: Vec<bool> = rough.iter().map(|v| *v > faint).collect();
+        let inked = super::crew::map(w * h, |i| inside(i) && length(sub(plane.at(i % w, i / w), picture.px[i])) > faint);
         // Close to strong ink the paper of a compressed picture is too light or too dark.
         let inked = spread(&inked, w, 4);
         let owner: Vec<u8> = inked.iter().map(|i| u8::from(*i) * 2).collect();
@@ -673,10 +704,12 @@ impl<'a> Layers<'a> {
         for i in (0..paper.len()).filter(|i| !inside(*i)) {
             paper[i] = plane.at(i % w, i / w);
         }
-        let away: Vec<[f32; 3]> = picture.px.iter().zip(&paper).map(|(c, p)| sub(*p, *c)).collect();
-        let strength: Vec<f32> = away.iter().enumerate().map(|(i, c)| if inside(i) { length(*c) } else { 0.0 }).collect();
+        let away: Vec<[f32; 3]> = super::crew::map(w * h, |i| sub(paper[i], picture.px[i]));
+        let strength: Vec<f32> = super::crew::map(w * h, |i| if inside(i) { length(away[i]) } else { 0.0 });
+        stage("  paper");
         let inks = inks(&away, &strength, (w, h), (line, cells, rows), faint)?;
-        let kind: Vec<Option<usize>> = strength.iter().zip(&away).map(|(v, a)| (*v > faint).then(|| nearest(&inks.centres, *a))).collect();
+        stage("  kinds");
+        let kind: Vec<Option<usize>> = super::crew::map(w * h, |i| (strength[i] > faint).then(|| nearest(&inks.centres, away[i])));
         let is = |of: &[bool]| kind.iter().map(|k| k.is_some_and(|k| of[k])).collect();
         let strongest = |of: &dyn Fn(usize) -> bool| {
             let all = (0..inks.centres.len()).filter(|k| of(*k)).map(|k| inks.centres[k]);
@@ -689,7 +722,14 @@ impl<'a> Layers<'a> {
             kind.iter().zip(&strength).map(|(k, v)| k.is_some_and(|k| of[k] && *v > least * length(inks.centres[k]))).collect()
         };
         let over: Vec<bool> = inks.over.iter().map(Option::is_some).collect();
-        let (own, over) = (clear(&inks.own, 0.12), clear(&over, 0.3));
+        let (mut own, mut over) = (clear(&inks.own, 0.12), clear(&over, 0.3));
+        // The strongest of the line's ink can look like the edge of darker ink. That has some ink as dark as it is close by.
+        let deep = |i: usize| over[i] && kind[i].and_then(|k| inks.over[k]).is_some_and(|k| strength[i] > DEEP * length(inks.centres[k]));
+        let deep: Vec<bool> = (0..w * h).map(deep).collect();
+        let near_deep = spread(&deep, w, (0.1 * high).clamp(4.0, 12.0) as usize);
+        for (i, (over, own)) in over.iter_mut().zip(&mut own).enumerate().filter(|(i, (over, _))| **over && !near_deep[*i]) {
+            (*over, *own) = (false, hue(away[i], strong) > HUE);
+        }
         let hued = inks.centres.iter().zip(&inks.own).zip(&inks.over).map(|((c, own), over)| !own && over.is_none() && hue(*c, strong) < HUE);
         let hued: Vec<bool> = hued.collect();
         let hued = is(&hued);
@@ -734,7 +774,7 @@ impl<'a> Layers<'a> {
         let (w, h) = (picture.w, picture.h);
         let high = line[3] - line[1];
         let inside = |i: usize| (near[0]..near[2]).contains(&(i % w)) && (near[1]..near[3]).contains(&(i / w));
-        let strength: Vec<f32> = away.iter().enumerate().map(|(i, c)| if inside(i) { length(*c) } else { 0.0 }).collect();
+        let strength: Vec<f32> = super::crew::map(w * h, |i| if inside(i) { length(away[i]) } else { 0.0 });
         let size = (self.rim, (0.12 * high * high) as usize);
         // Where the ink is looked for: the line, and a little around it.
         let wanted = grown(line, high, 0.45 * high, w, h);
@@ -772,14 +812,18 @@ impl<'a> Layers<'a> {
                     left[i] = [0.0; 3];
                 }
             }
+            if drawn.is_none() {
+                self.only_seen(&mut left, &hidden);
+            }
         }
+        stage("  over");
         // Then what lies under it is put in its place.
         let mut under = vec![[0.0f32; 3]; w * h];
         let mut covers = vec![false; w * h];
         // What the line's ink looks like is known better from what was drawn than from the few pixels it covers whole.
         let given = drawn.as_ref().map(|drawn| {
             let colours = if is_over { drawn.colours.clone() } else { drawn.colours.with_dark(self.middle(), drawn.solid) };
-            Mix { colours, paper: paper.clone(), which: which.clone() }
+            Mix { colours, paper: paper.clone(), which: which.clone(), at: [0, 0, w, h], line: 0.0 }
         });
         if let Some(light) = self.light {
             let mut blind = hidden.clone();
@@ -846,13 +890,14 @@ impl<'a> Layers<'a> {
                 under[i] = if !covers[i] { left[i] } else { [0, 1, 2].map(|c: usize| under[i][c].min(left[i][c].max(0.0) + faint)) };
             }
         }
+        stage("  under");
         // The darker of the two inks, and how much lighter it is under the other one.
         let lighter = |i: usize| if is_over { left[i] } else { under[i] };
         let light = if is_over { self.strong } else { self.light.unwrap_or(self.strong) };
         let middle = self.middle();
         let dark = [0, 1, 2].map(|c: usize| (middle[c] - self.strong[c]).max(0.0));
         let colours = Colours { dark, light, veil: [0.0; 3], own_dark: !is_over, others: Vec::new() };
-        let mut mix = Mix { colours, paper: paper.clone(), which: which.clone() };
+        let mut mix = Mix { colours, paper: paper.clone(), which: which.clone(), at: [0, 0, w, h], line: 0.0 };
         if is_over {
             let known = |(k, dark): (usize, &[f32; 3])| {
                 let of: Vec<bool> = self.over.iter().zip(which.iter()).map(|(over, which)| *over && usize::from(*which) == k + 1).collect();
@@ -882,6 +927,7 @@ impl<'a> Layers<'a> {
                 mix.colours.dark = dark;
             }
         }
+        stage("  colours");
         // The line's ink, as it would be on bare paper.
         let beneath: Vec<[f32; 3]> = under.iter().zip(mix.paper.iter()).map(|(u, p)| sub(*p, *u)).collect();
         let bare_ink = |i: usize| {
@@ -900,7 +946,7 @@ impl<'a> Layers<'a> {
             // A colour the other ink takes most of goes by the others.
             [0, 1, 2].map(|c: usize| if here[c] > 0.5 * whole[c] { (all[c] / here[c]).clamp(0.0, 1.1) } else { much } * whole[c])
         };
-        let taken: Vec<[f32; 3]> = (0..w * h).map(bare_ink).collect();
+        let taken: Vec<[f32; 3]> = super::crew::map(w * h, bare_ink);
         let bare = (0..w * h).filter(|i| inside(*i) && !self.inked[*i]).map(|i| sub(picture.px[i], mix.paper[i])).collect();
         let without = |i: usize, taken| mix.without(i, picture.px[i], taken);
         let hidden_look: Vec<bool> = hidden.iter().zip(&covers).map(|(a, b)| *a || *b).collect();
@@ -923,6 +969,37 @@ impl<'a> Layers<'a> {
             ],
         );
         Some((lifted, mix))
+    }
+
+    /// Take from `left`, what the line's ink takes from the paper, the pieces of which nothing is seen: they are all where other
+    /// ink hides it, and there a stroke of that looks a little like one of the line's.
+    fn only_seen(&self, left: &mut [[f32; 3]], hidden: &[bool]) {
+        let (w, h) = (self.picture.w, self.picture.h);
+        let ink = |left: &[[f32; 3]], i: usize| length(left[i]) > self.faint;
+        let guessed = |i: usize| hidden[i] && self.seen[i].is_none();
+        let mut done = vec![false; w * h];
+        for start in 0..w * h {
+            if done[start] || !guessed(start) || !ink(left, start) {
+                continue;
+            }
+            let (mut piece, mut next, mut seen) = (vec![start], 0, false);
+            done[start] = true;
+            while let Some(&i) = piece.get(next) {
+                next += 1;
+                let (x, y) = (i % w, i / w);
+                for n in (y.saturating_sub(1)..(y + 2).min(h)).flat_map(|y| (x.saturating_sub(1)..(x + 2).min(w)).map(move |x| y * w + x)) {
+                    if !guessed(n) {
+                        seen |= self.own[n] || self.seen[n].is_some();
+                    } else if !done[n] && ink(left, n) {
+                        done[n] = true;
+                        piece.push(n);
+                    }
+                }
+            }
+            if !seen {
+                piece.into_iter().for_each(|i| left[i] = [0.0; 3]);
+            }
+        }
     }
 
     /// The paper in the middle of the line.
@@ -1022,13 +1099,13 @@ mod tests {
         for (light, veil) in [([0.2, 0.2, 0.18], [0.0; 3]), ([0.03, 0.27, 0.26], [0.22, 0.02, 0.02]), ([0.1, 0.75, 0.72], [-0.02, -0.06, -0.06])] {
             for own_dark in [true, false] {
                 let colours = Colours { dark: [0.1; 3], light, veil, own_dark, others: vec![([0.1; 3], veil)] };
-                let mix = Mix { colours, paper: Arc::new(vec![paper]), which: Arc::new(vec![1]) };
+                let mix = Mix { colours, paper: Arc::new(vec![paper]), which: Arc::new(vec![1]), at: [0, 0, 1, 1], line: 0.0 };
                 for (own, other) in [(0.3, 0.0), (0.5, 1.0), (0.4, 0.5), (0.1, 0.2)] {
                     let whole = mix.whole(0, mix.colours.dark);
                     let (own_takes, other_takes) = if own_dark { (whole, light) } else { (light, whole) };
                     let taken = own_takes.map(|v| v * own);
                     let under = [0, 1, 2].map(|c: usize| paper[c] - other * other_takes[c]);
-                    let page = mix.laid(0, under, taken);
+                    let page = mix.laid([0, 0], under, taken);
                     let back = mix.without(0, page, taken);
                     let off = length(sub(back, under));
                     assert!(off < 0.03, "{own} over {other}, {own_dark}, {light:?}: {back:?} for {under:?}");
@@ -1061,9 +1138,9 @@ mod tests {
         let mut set = vec![false; w * h];
         set[4 * w + 5] = true;
         let wide = spread(&set, w, 3);
-        for i in 0..w * h {
+        for (i, wide) in wide.into_iter().enumerate() {
             let (x, y) = (i % w, i / w);
-            assert_eq!(wide[i], x.abs_diff(5) <= 3 && y.abs_diff(4) <= 3, "{x}, {y}");
+            assert_eq!(wide, x.abs_diff(5) <= 3 && y.abs_diff(4) <= 3, "{x}, {y}");
         }
     }
 

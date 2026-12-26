@@ -184,7 +184,7 @@ impl ScanText {
                 break;
             }
             // Among marks and slanted lines, which are many, only the letters' own likeness is asked for.
-            let known = self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || self.mix.is_some());
+            let known = self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || !self.mixes.is_empty());
             let Ok(other) = ScanText::read_as(on, lender, known) else { continue };
             // Letters are lent as they are, never resized.
             if (other.scale / self.scale - 1.0).abs() > 1e-3 {
