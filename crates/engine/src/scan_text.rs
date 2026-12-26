@@ -1159,8 +1159,8 @@ impl ScanText {
             if (0..3).all(|c| (self.taken[i][c] - taken[c]).abs() < STAYS) {
                 continue;
             }
-            let share = self.mix.as_ref().map_or([1.0; 3], |mix| mix.share(i, clean));
-            *page = [0, 1, 2].map(|c| (clean[c] - taken[c] * share[c]).clamp(0.0, 1.0));
+            let laid = self.mix.as_ref().map_or_else(|| [0, 1, 2].map(|c| clean[c] - taken[c]), |mix| mix.laid(i, clean, taken));
+            *page = laid.map(|v| v.clamp(0.0, 1.0));
         }
         let (w, h) = (self.page.w, self.page.h);
         let Some(Askew { turn, scan }) = &self.turn else { return Changed { at: [0, 0, w, h], px, touched: changed, size: (w, h) } };
