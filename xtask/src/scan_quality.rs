@@ -15,6 +15,7 @@
 //! or the folder `--fonts` names): nothing is downloaded unless `--fetch` asks for it.
 
 mod print;
+mod samples;
 mod sheet;
 mod typed;
 mod watermark;
