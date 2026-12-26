@@ -4,7 +4,7 @@
 
 use rten_imageproc::{PointF, RotatedRect};
 
-use super::{Ends, PpOcr, arranged, turned, upright, whole_rows};
+use super::{DETECT_PIXELS, Ends, PpOcr, arranged, turned, upright, whole_rows};
 use crate::layers::{Layers, NONE, layers};
 use crate::marks::{ReadLine, Told, compared};
 use crate::{Line, OcrError, OcrImage, Tilted, directions};
@@ -17,6 +17,7 @@ const TANGLED: usize = 60;
 const TEXT: f32 = 50.0;
 /// And to take the place of what was read on the page as it is.
 const CLEAR: f32 = 85.0;
+
 /// The lines on a sheet as a first look finds them.
 struct Glance {
     lines: Vec<RotatedRect>,
@@ -190,7 +191,7 @@ impl PpOcr {
         }
         let known = |at: &RotatedRect| {
             let (taken, all) = told.iter().map(|told| told.count(at)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
-            2 * taken >= all
+            all > 0 && 2 * taken >= all
         };
         let rest: Vec<RotatedRect> = found.iter().filter(|at| !known(at)).copied().collect();
         for (at, laid) in rest.iter().zip(directions::settled(image, &rest)) {
@@ -270,7 +271,7 @@ impl PpOcr {
 
     /// A look at a sheet from twice as far away, which takes a quarter of the time and shows which way its lines run.
     fn glance(&self, sheet: &OcrImage) -> Result<Glance, OcrError> {
-        let lines = self.rows(sheet, 0.0, 0.5)?;
+        let lines = self.rows(sheet, 0.0, 0.5 * whole(sheet))?;
         Ok(Glance { slant: slant(&lines), lines: self.with_large(sheet, lines)? })
     }
 
@@ -278,6 +279,10 @@ impl PpOcr {
     /// which finds them whole.
     fn closer(&self, sheet: &OcrImage, glance: Glance) -> Result<Vec<RotatedRect>, OcrError> {
         let Some(falls) = glance.slant else {
+            // Large enough to be seen well from there.
+            if !glance.lines.is_empty() && glance.lines.iter().all(|at| at.height() > 48.0) {
+                return Ok(glance.lines);
+            }
             let lines = self.rows(sheet, 0.0, 1.0)?;
             return self.with_large(sheet, lines);
         };
@@ -296,7 +301,7 @@ impl PpOcr {
 
     /// `lines` and those of large letters, which look like text only from further away.
     fn with_large(&self, sheet: &OcrImage, mut lines: Vec<RotatedRect>) -> Result<Vec<RotatedRect>, OcrError> {
-        for scale in [1.0 / 3.0, 1.0 / 9.0] {
+        for scale in [1.0 / 3.0, 1.0 / 9.0].map(|scale| scale * whole(sheet)) {
             for large in self.rows(sheet, 0.0, scale)?.into_iter().filter(|at| f64::from(at.height()) * scale > 32.0) {
                 // Its letters may have been found one by one.
                 let part = |at: &&RotatedRect| directions::covered(at, std::iter::once(&large)) > 0.7;
@@ -309,6 +314,11 @@ impl PpOcr {
         }
         Ok(lines)
     }
+}
+
+/// How large the detector sees all of `image` at most.
+fn whole(image: &OcrImage) -> f64 {
+    (DETECT_PIXELS / (image.rgba().len() as f64 / 4.0)).sqrt().min(1.0)
 }
 
 /// `image` at half its size.
