@@ -25,6 +25,7 @@ mod refilled_rows;
 mod restyle;
 mod scan_patches;
 mod shared_rows;
+mod slanted_blocks;
 mod stand_ins;
 mod stretched_rows;
 mod tagged_rows;

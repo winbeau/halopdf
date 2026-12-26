@@ -2775,6 +2775,7 @@ dependencies = [
  "halopdf-content",
  "halopdf-cos",
  "halopdf-fonts",
+ "halopdf-geom",
  "halopdf-model",
  "halopdf-render",
  "halopdf-syntax",
@@ -3126,6 +3127,7 @@ name = "halopdf-ocr"
 version = "0.23.1"
 dependencies = [
  "halopdf-fonts",
+ "halopdf-geom",
  "halopdf-image-codecs",
  "rten",
  "rten-imageproc",

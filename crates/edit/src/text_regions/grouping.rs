@@ -434,6 +434,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 italic: first.italic,
                 color: first.color,
                 rotation: first.rotation(),
+                frame: first.tilted(),
                 lines: Vec::new(),
                 rows: Vec::new(),
                 invisible: true,
@@ -463,6 +464,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
             block.spans.push((start..block.editor_text.len(), index));
             row_text.push_str(&line.text);
             block.invisible &= line.origin.state.render_mode == 3;
+            block.frame = block.frame.with([line.tilted()]);
             block.lines.push(index);
             prev_in_row = Some(line);
         }

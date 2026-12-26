@@ -7,6 +7,9 @@
 
 pub mod perspective;
 pub mod quad_points;
+pub mod tilted;
+
+pub use tilted::Tilted;
 
 /// An axis-aligned rectangle in PDF user space (points).
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
