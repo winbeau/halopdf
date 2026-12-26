@@ -103,7 +103,7 @@ impl Repeats {
     /// What the ink of the marks, which takes `light` where it is whole, takes at the points `wanted` of the page, as other
     /// copies show it. `None` where none does.
     pub(super) fn seen(&self, wanted: &[[f64; 2]], light: [f32; 3]) -> Vec<Option<[f32; 3]>> {
-        let most = 1.45 * length(light) + 0.05;
+        let most = 1.3 * length(light) + 0.05;
         let mut out = vec![None; wanted.len()];
         for all in &self.marks {
             for (own, at) in all.iter().enumerate() {
@@ -198,6 +198,9 @@ impl Repeats {
                     best = (next, off);
                 }
             }
+        }
+        if std::env::var_os("HALOPDF_LAYERS").is_some() {
+            eprintln!("beside {:?} off {:.3} of {} points", best.0, best.1, here.len());
         }
         (best.1 < ALIKE).then(|| (best.1, Tilted { origin: there.point(best.0), ..there }))
     }
