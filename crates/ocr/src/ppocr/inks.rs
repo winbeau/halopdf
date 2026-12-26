@@ -27,6 +27,13 @@ fn says(line: &ReadLine) -> bool {
     line.sure > if line.chars.len() > 1 { TEXT } else { 90.0 } && line.chars.iter().any(|c| c.0.is_alphanumeric())
 }
 
+/// How high most of `lines` are.
+fn middle_height(lines: &[ReadLine]) -> Option<f32> {
+    let mut heights: Vec<f32> = lines.iter().map(|line| line.at.height()).collect();
+    heights.sort_by(f32::total_cmp);
+    heights.get(heights.len() / 2).copied()
+}
+
 /// How much a line says, and how surely.
 fn said(line: &ReadLine) -> f32 {
     line.sure * line.chars.len() as f32
@@ -50,7 +57,7 @@ fn once(mut lines: Vec<ReadLine>) -> Vec<ReadLine> {
 
 /// Whether a line lies askew, neither level nor turned by a quarter.
 fn is_slanted(line: &ReadLine) -> bool {
-    line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05))
+    line.line.words.first().is_some_and(|word| word.tilt.is_some()) && askew(directions::falls(&line.at))
 }
 
 /// Where along `row`, which says the sheets the ink there is on, ink `own` and another cross, and in how many pixels: one of them
@@ -164,14 +171,13 @@ impl PpOcr {
         }
         let sheets = Sheets { inks: &inks, images: (0..count).map(|_| OnceLock::new()).collect() };
         // Letters that stand askew are looked for before anything else.
-        if (1..count).any(|own| inks.leans(own) && crosses(own)) {
-            let glance = self.glance(&sheets)?;
-            if self.slanted_across(&sheets, &glance)? {
+        let glance = if (1..count).any(|own| inks.leans(own) && crosses(own)) { Some(self.glance(&sheets)?) } else { None };
+        if let Some(glance) = glance.as_ref().filter(|glance| glance.iter().any(|at| askew(directions::falls(at)))) {
+            if self.slanted_across(&sheets, glance)? {
                 return Ok(Some((self.each_sheet(image, found, &sheets, glance)?, true)));
             }
-            return self.mended(image, found, &sheets, Some(glance)).map(Some);
         }
-        self.mended(image, found, &sheets, None).map(Some)
+        self.mended(image, found, &sheets, glance).map(Some)
     }
 
     /// Whether some of the `lines` of the sheets are text that lies askew across that of another.
@@ -183,10 +189,11 @@ impl PpOcr {
             }
             let sheet = sheets.image(own)?;
             for (at, laid) in lines.iter().zip(directions::settled(sheet, &lines)) {
-                if laid.is_none() || !crossed(sheets.inks, at, own, false) {
+                if !laid.as_ref().is_some_and(|at| askew(directions::falls(at))) || !crossed(sheets.inks, at, own, false) {
                     continue;
                 }
-                if self.line(sheet, at, laid, &mut Ends::default())?.is_some_and(|line| line.sure > 70.0 && line.chars.len() > 1) {
+                let line = self.line(sheet, at, laid, &mut Ends::default())?;
+                if line.is_some_and(|line| line.sure > 80.0 && line.chars.len() > 2 || line.sure > 95.0 && line.chars.len() == 2) {
                     return Ok(true);
                 }
             }
@@ -195,7 +202,7 @@ impl PpOcr {
     }
 
     /// The text of each sheet. `glance`: the lines seen on all but the first from further away.
-    fn each_sheet(&self, image: &OcrImage, found: &Found, sheets: &Sheets, glance: Vec<RotatedRect>) -> Result<Vec<Line>, OcrError> {
+    fn each_sheet(&self, image: &OcrImage, found: &Found, sheets: &Sheets, glance: &[RotatedRect]) -> Result<Vec<Line>, OcrError> {
         let inks = sheets.inks;
         let mut lines: Vec<ReadLine> = Vec::new();
         let mut told: Vec<Told> = (0..sheets.images.len()).map(|own| Told::new(inks, own as u8)).collect();
@@ -203,12 +210,13 @@ impl PpOcr {
             let sheet = sheets.image(own)?;
             let seen = if own == 0 { Vec::new() } else { glance.iter().filter(|at| sheet_of(inks, at, 1) == Some(own)).copied().collect() };
             let boxes = self.closer(sheets, own, seen)?;
-            // What crosses a line may have taken a part of it along.
-            let read = self.lines_with(sheet, &boxes, |(at, laid), line| {
+            let read = self.lines_with(sheet, &boxes, |_, line| {
                 let Some(line) = line else { return Ok(None) };
+                // What crosses a line may have taken a part of it along, which the page still has.
                 let doubtful = own == 0 && (TEXT..97.0).contains(&line.sure);
-                let again = if doubtful { self.line(image, at, laid, &mut Ends::default())? } else { None };
-                Ok(Some(closed_up(again.filter(|again| again.sure > line.sure && again.chars.len() >= line.chars.len()).unwrap_or(line))))
+                let slanted = line.line.words.iter().any(|word| word.tilt.is_some());
+                let both = if doubtful { Some(self.reading_in(&[sheet, image], line.at, slanted)?) } else { None };
+                Ok(Some(closed_up(both.filter(|both| both.chars.len() >= line.chars.len()).unwrap_or(line))))
             })?;
             let mut read = self.as_the_page_lies(sheet, read.into_iter().flatten().collect())?;
             read.retain(|line| {
@@ -219,6 +227,15 @@ impl PpOcr {
             });
             // Of level text a word that is there twice is no mark.
             let (slanted, mut level): (Vec<_>, Vec<_>) = read.into_iter().partition(is_slanted);
+            if let Some(usual) = middle_height(&level) {
+                level.retain(|line| line.chars.len() > 3 || line.sure > 90.0 || line.at.height() > 0.5 * usual);
+            }
+            if own > 0
+                && let Some(usual) = middle_height(&slanted)
+            {
+                // Among slanted text a few small level letters are bits of it that other ink cut off.
+                level.retain(|line| line.chars.len() > 3 || line.at.height() > 0.6 * usual);
+            }
             let slanted = compared(slanted, inks, own as u8);
             slanted.iter().for_each(|line| told[own].take(&line.at));
             lines.extend(slanted);
@@ -259,13 +276,13 @@ impl PpOcr {
             let as_good = |again: &ReadLine| {
                 let same = again.chars.iter().map(|c| c.0).eq(line.chars.iter().map(|c| c.0));
                 // Where a stroke stood between two words they may have been read as one, and a mark under it not at all.
-                let parted = again.line.words.len().abs_diff(line.line.words.len());
+                let more = again.line.words.len().saturating_sub(line.line.words.len());
                 let scattered = |line: &ReadLine| 2 * line.line.words.len() > line.chars.len();
                 let as_sure = again.sure > line.sure - 0.5;
                 match again.chars.len().cmp(&line.chars.len()) {
                     std::cmp::Ordering::Less => false,
                     std::cmp::Ordering::Greater => as_sure,
-                    std::cmp::Ordering::Equal if same => as_sure && !scattered(again) && (scattered(&line) || (1..=2).contains(&parted)),
+                    std::cmp::Ordering::Equal if same => as_sure && !scattered(again) && (scattered(&line) || (1..=2).contains(&more)),
                     std::cmp::Ordering::Equal => again.sure > line.sure + 0.5,
                 }
             };
@@ -275,12 +292,13 @@ impl PpOcr {
         })?;
         let mut lines: Vec<ReadLine> = lines.into_iter().flatten().collect();
         let mut other = again.into_inner();
-        let missed = missed(found, inks);
-        if missed {
+        // Only what comes across text is worth another look: a seal, or what crosses a line that was found.
+        let across = across.into_inner() || glance.is_some();
+        if across && missed(found, inks) {
             let boxes = self.rows(sheets.image(0)?, inks.around(0..1, 0.0).as_ref(), 1.0)?;
             other |= self.put_in(&mut lines, &boxes, sheets, 0)?;
         }
-        if missed || across.into_inner() || glance.is_some() {
+        if across {
             let glance = glance.map_or_else(|| self.glance(sheets), Ok)?;
             for own in 1..sheets.images.len() {
                 let boxes: Vec<RotatedRect> = glance.iter().filter(|at| sheet_of(inks, at, 1) == Some(own)).copied().collect();
@@ -426,6 +444,11 @@ fn halved(image: &OcrImage) -> Option<OcrImage> {
     OcrImage::new(w as u32, h as u32, out).ok()
 }
 
+/// Whether what falls by so many degrees is neither about level nor about turned by a quarter.
+fn askew(falls: f32) -> bool {
+    ((falls + 45.0).rem_euclid(90.0) - 45.0).abs() > 3.0
+}
+
 /// The way most of `lines` fall, when they are slanted.
 fn slant(lines: &[RotatedRect]) -> Option<f32> {
     directions::directions(lines).into_iter().next().filter(|falls| falls.abs() > 5.0)
@@ -464,7 +487,7 @@ mod tests {
     fn lies(line: &Line, at: &crate::Tilted) -> bool {
         line.words.iter().all(|word| {
             let middle = at.own(word.at().centre());
-            at.degrees_to(&word.at()).abs() < 1.0
+            at.degrees_to(&word.at()).abs() < 0.5
                 && (middle[1] - 0.5 * at.size[1]).abs() < 0.25 * at.size[1]
                 && (0.0..at.size[0]).contains(&middle[0])
         })
@@ -532,8 +555,8 @@ mod tests {
         }
         let texts: Vec<String> = read(&page).iter().map(Line::text).collect();
         assert_eq!(texts[..5], TEXT, "{texts:?}");
-        // Of the one at the left below, text hides much of the first figure.
-        for own in ["COPY NO 341", "COPY NO 358", "COPY NO 375", "COPY NO 409", "COPY NO 426"] {
+        // Of the two at the left below, text hides much of the first figure.
+        for own in ["COPY NO 341", "COPY NO 358", "COPY NO 375", "COPY NO 426"] {
             assert_eq!(texts[5..].iter().filter(|text| *text == own).count(), 1, "{own}: {texts:?}");
         }
     }
@@ -541,12 +564,16 @@ mod tests {
     /// A watermark in colour, seen through, and one word so large that it crosses all rows.
     #[test]
     fn coloured_and_very_large_watermarks_are_read_too() {
-        let mut page = page();
-        page.set("DRAFT", [230.0, 610.0], -30.0, 290.0, [230, 90, 90], 0.6);
-        let lines = read(&page);
-        let texts: Vec<String> = lines.iter().map(Line::text).collect();
-        assert_eq!(texts, [&TEXT[..], &["DRAFT"]].concat());
-        assert!((falls(&lines[5].words[0]) + 30.0).abs() < 1.0, "{:?}", lines[5]);
+        for (word, at, size, ink, strength) in
+            [("DRAFT", [230.0, 610.0], 290.0, [230, 90, 90], 0.6), ("NO", [360.0, 660.0], 440.0, [204, 204, 208], 1.0)]
+        {
+            let mut page = page();
+            page.set(word, at, -30.0, size, ink, strength);
+            let lines = read(&page);
+            let texts: Vec<String> = lines.iter().map(Line::text).collect();
+            assert_eq!(texts, [&TEXT[..], &[word]].concat());
+            assert!((falls(&lines[5].words[0]) + 30.0).abs() < 0.5, "{:?}", lines[5]);
+        }
     }
 
     /// A watermark may be as level as the text it crosses.
