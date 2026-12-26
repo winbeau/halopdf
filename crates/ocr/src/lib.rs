@@ -19,6 +19,9 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod confidence;
+mod directions;
+mod layers;
+mod marks;
 pub mod merge;
 mod ppocr;
 pub mod preprocess;
