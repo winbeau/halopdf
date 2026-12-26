@@ -1058,6 +1058,74 @@ mod tests {
         assert!(!says(&h, TYPED_OVER) && scan(&h).texture().is_some(), "the scan is redrawn");
     }
 
+    /// Recognized words that run along a slant, up the page or upside down open where they are, with the caret among their letters,
+    /// and what lies beside them in the upright box round them isn't theirs.
+    #[test]
+    fn slanted_recognized_words_open_where_they_are() {
+        for degrees in [2.0_f64, 15.0, -35.0, 90.0, 180.0] {
+            let (sin, cos) = degrees.to_radians().sin_cos();
+            let turn = move |[x, y]: [f64; 2]| [x * cos - y * sin, x * sin + y * cos];
+            // The first word stays level, and the second goes round the middle of the page.
+            let slanted = move |mut words: Vec<PlacedWord>| {
+                words.truncate(2);
+                let word = &mut words[1];
+                (word.across, word.up) = (turn(word.across), turn(word.up));
+                word.origin = [0, 1].map(|i| [600.0, 150.0][i] - 0.5 * (word.across[i] + word.up[i]));
+                words
+            };
+            let mut h = scanned(files(), slanted);
+            let long = letters(&PRINTED).1[1].across[0];
+            // `along` of the word's length from its middle, and `down` points below that.
+            let spot = |along: f64, down: f64| {
+                let [x, y] = turn([along * long, -down]);
+                [600.0 + x, 150.0 - y].map(|v| v as f32)
+            };
+            let mut carets = Vec::new();
+            for along in [-0.3, 0.0, 0.3] {
+                let [x, y] = spot(along, 0.0);
+                open_phrase(&mut h, x, y);
+                until_read(&mut h);
+                let ed = h.state().views[0].session.line_editor.as_ref().unwrap();
+                assert_eq!(ed.text, "margins", "{degrees}");
+                let climbs = -f64::from(ed.slant.angle().to_degrees());
+                assert!(((climbs - degrees + 180.0).rem_euclid(360.0) - 180.0).abs() < 0.5, "{degrees}: its frame climbs by {climbs}");
+                carets.push(ed.selection.unwrap().caret);
+            }
+            assert!(carets.windows(2).all(|pair| pair[0] < pair[1]), "{degrees}: {carets:?}");
+            // Typed letters are drawn along it, or in the scan where that can be redrawn.
+            typed(&mut h, "gad");
+            assert!(h.state().views[0].session.line_editor.as_ref().unwrap().text.contains("gad"), "{degrees}");
+            if degrees == -35.0 {
+                let mut h = scanned(files(), slanted);
+                let [x, y] = spot(0.3, -55.0);
+                let at = screen(&h, x, y);
+                click(&mut h, at);
+                assert!(h.state().views[0].session.line_editor.is_none(), "beside the word");
+            }
+        }
+    }
+
+    /// A draft that is set along a slant has its rows in the coordinates of its frame.
+    #[test]
+    fn a_draft_along_a_slant_is_in_the_coordinates_of_its_frame() {
+        let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+        let frame = Tilted { origin: [100.0, 50.0], along: [cos, sin], down: [-sin, cos], size: [40.0, 12.0] };
+        let chars = (0..4).map(|at| {
+            let x = 10.0 * at as f64;
+            halopdf_engine::scan_text::SetChar { range: at..at + 1, row: 0, rect: [x, 0.0, x + 10.0, 12.0] }
+        });
+        let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
+        let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), frame, chars: chars.collect(), rows: vec![[0.0, 12.0, 0.0]] };
+        let rows = rows_of(&set, "abcd");
+        let placed = Placed { draft: "abcd".into(), picture: Picture::Scan(Box::new(set)), rows };
+        let (x, y) = placed.on_page(20.0, 6.0);
+        let [on_x, on_y] = frame.point([20.0, 6.0]).map(|v| v as f32);
+        assert!((x - on_x).abs() < 1e-3 && (y - on_y).abs() < 1e-3);
+        let (own_x, own_y) = placed.own((x, y));
+        assert!((own_x - 20.0).abs() < 1e-3 && (own_y - 6.0).abs() < 1e-3);
+        assert_eq!((placed.rows[0].at(own_x), placed.bounds()), (2, [0.0, 0.0, 40.0, 12.0]));
+    }
+
     /// Text of a scan that lies on its side doesn't open for typing, which would run its lines into each other: the page
     /// is turned first, with the buttons beside the text, which takes away the words recognized on their side.
     #[test]
