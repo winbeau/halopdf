@@ -142,6 +142,8 @@ const MAX_GLYPHS: usize = 4096;
 enum Source {
     Installed(Box<FaceInfo>),
     Bundled(&'static [u8]),
+    /// Another face whose letters lean, by so much across for each em up, as a program slants one that has no italic.
+    Leaning(Arc<Face>, f64),
 }
 
 type Glyphs = HashMap<char, Option<Arc<GlyphOutline>>>;
@@ -164,6 +166,20 @@ impl Face {
         Arc::new(Face { name, source, glyphs: Mutex::default() })
     }
 
+    /// The face with its letters leaning by `by` across for each em up.
+    pub fn leaning(self: &Arc<Face>, by: f64) -> Arc<Face> {
+        let upright = match &self.source {
+            Source::Leaning(upright, _) => upright,
+            _ => self,
+        };
+        Face::new(format!("{}, leaning", upright.name), Source::Leaning(upright.clone(), by))
+    }
+
+    /// How far its letters are made to lean.
+    pub fn leans(&self) -> f64 {
+        if let Source::Leaning(_, by) = self.source { by } else { 0.0 }
+    }
+
     /// Read the glyphs of `chars`, opening the font once.
     pub fn read(&self, chars: impl Iterator<Item = char>) {
         let mut glyphs = self.glyphs.lock().unwrap_or_else(|e| e.into_inner());
@@ -173,6 +189,11 @@ impl Face {
         }
         let loaded;
         let (bytes, index, variations) = match &self.source {
+            Source::Leaning(upright, by) => {
+                upright.read(missing.iter().copied());
+                glyphs.extend(missing.into_iter().map(|c| (c, upright.glyph(c).map(|glyph| Arc::new(leant(&glyph, *by))))));
+                return;
+            }
             Source::Bundled(bytes) => (*bytes, 0, &[][..]),
             Source::Installed(info) => match Catalog::global().load(info) {
                 Ok(data) => {
@@ -198,6 +219,18 @@ impl Face {
         self.read(std::iter::once(c));
         self.glyphs.lock().unwrap_or_else(|e| e.into_inner()).get(&c).cloned().flatten()
     }
+}
+
+/// `glyph` leaning by `by` across for each em up.
+fn leant(glyph: &GlyphOutline, by: f64) -> GlyphOutline {
+    let mut out = glyph.clone();
+    out.contours.iter_mut().flatten().for_each(|p| p[0] += by * p[1]);
+    let across = out.contours.iter().flatten().map(|p| p[0]);
+    let (left, right) = across.fold((f64::MAX, f64::MIN), |(l, r), x| (l.min(x), r.max(x)));
+    if left <= right {
+        (out.bbox[0], out.bbox[2]) = (left, right);
+    }
+    out
 }
 
 pub(super) fn is_cjk(c: char) -> bool {
@@ -439,5 +472,19 @@ mod tests {
             let ink: f32 = stamp(&diamond, em, at, sigma).ink.v.iter().sum();
             assert!((ink - 60.0).abs() < 0.2, "{ink} at {at:?}");
         }
+    }
+
+    /// Made to lean, a letter is as far off at each height as that is high, and as wide as before.
+    #[test]
+    fn a_face_is_made_to_lean() {
+        let upright = Face::new("Inter".into(), Source::Bundled(halopdf_fonts::INTER_REGULAR));
+        let leaning = upright.leaning(0.3).leaning(0.2);
+        assert_eq!((upright.leans(), leaning.leans()), (0.0, 0.2), "it leans as far as it was told last");
+        let (a, b) = (upright.glyph('H').unwrap(), leaning.glyph('H').unwrap());
+        assert_eq!(a.width, b.width);
+        for (p, q) in a.contours.iter().flatten().zip(b.contours.iter().flatten()) {
+            assert!((q[0] - p[0] - 0.2 * p[1]).abs() < 1e-9 && q[1] == p[1]);
+        }
+        assert!((b.bbox[2] - a.bbox[2] - 0.2 * a.bbox[3]).abs() < 1e-6, "{:?} for {:?}", b.bbox, a.bbox);
     }
 }

@@ -372,9 +372,14 @@ fn spread<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Option<R> + Sync) 
     })
 }
 
+/// How far the letters of a face that has no italic are made to lean, usually, and the most they are.
+const LEANS: f64 = 0.21;
+const MOST_LEANT: f64 = 0.45;
+
 /// The face, size and blur of `line`; the closest one when none is the line's own (see
-/// [`Fit::score`]). `like` is tried first, and taken when it is good: another line of the text.
-pub(super) fn fit(line: &Line, like: Option<&Fit>) -> Option<Fit> {
+/// [`Fit::score`]). `like` is tried first, and taken when it is good: another line of the text. `leaning`: letters that a
+/// program made to lean are looked for too, as those of a mark across a page often are.
+pub(super) fn fit(line: &Line, like: Option<&Fit>, leaning: bool) -> Option<Fit> {
     let text: String = line.words.iter().flat_map(|w| w.chars.iter()).collect();
     if text.is_empty() || line.bottom - line.top < 3.0 {
         return None;
@@ -449,7 +454,27 @@ pub(super) fn fit(line: &Line, like: Option<&Fit>) -> Option<Fit> {
                 let found = found.into_iter().chain(search(others(), true)).min_by(best_first);
                 // One word misread makes every face look wrong, the line's own among them.
                 let without = if found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
-                without.or(found)?
+                let found = without.or(found);
+                if leaning && !found.as_ref().is_some_and(own) {
+                    let leant: Vec<Arc<Face>> = usual.iter().map(|face| face.leaning(LEANS)).collect();
+                    let mut best = search(&leant, true);
+                    // How far they lean, more exactly.
+                    let mut step = 0.05;
+                    while step > 0.005 {
+                        let Some((face, s, score)) = &best else { break };
+                        let tries = [face.leans() - step, face.leans() + step].into_iter().filter(|by| by.abs() < MOST_LEANT);
+                        let tries: Vec<(Arc<Face>, Setting)> = tries.map(|by| (face.leaning(by), *s)).collect();
+                        let better = spread(&tries, |(face, s)| close(&few, face, *s)).into_iter().min_by(best_first);
+                        match better.filter(|(_, _, other)| other > score) {
+                            Some(better) => best = Some(better),
+                            None => step *= 0.5,
+                        }
+                    }
+                    let clearly = |leant: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(leant.1, leant.2) > standing(f.1, f.2) + 0.015);
+                    best.filter(clearly).or(found)?
+                } else {
+                    found?
+                }
             }
         }
     };
