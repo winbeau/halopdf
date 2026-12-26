@@ -13,9 +13,10 @@ use rten_tensor::prelude::*;
 use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Tilted, Word};
-use crate::layers::{self, Layers};
-use crate::marks::{self, ReadLine, Told};
-use crate::{directions, stacked};
+use crate::marks::ReadLine;
+use crate::{directions, layers, stacked};
+
+mod inks;
 
 /// The files, as ATTRIBUTION.toml names them, each with its SHA-256: nothing else is loaded.
 const DETECTION: (&str, &str) = ("ppocrv6-small-det.onnx", "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e");
@@ -266,79 +267,6 @@ impl PpOcr {
             lines.extend(self.line(image, at, own, &mut ends)?);
         }
         Ok(arranged(lines))
-    }
-
-    /// The text on a page whose inks cross: that of each sheet, and what else was `found` on the page as it is.
-    fn recognize_inks(&self, image: &OcrImage, found: Vec<RotatedRect>, inks: &Layers) -> Result<Vec<Line>, OcrError> {
-        let mut lines: Vec<ReadLine> = Vec::new();
-        let mut ends = Ends::default();
-        let mut told: Vec<Told> = (0..inks.images.len()).map(|own| Told::new(inks, own as u8)).collect();
-        for (own, sheet) in inks.images.iter().enumerate() {
-            let boxes = self.detect_turned(sheet, inks.light[own])?;
-            let mut read = Vec::new();
-            for (at, laid) in boxes.iter().zip(directions::settled(&boxes)) {
-                let Some(line) = self.line(sheet, at, laid, &mut ends)?.filter(|l| l.sure > 50.0) else { continue };
-                // What is left of dark print's thin strokes lies as that does, and under it.
-                let remains = inks.light[own] && {
-                    let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
-                    directions::covered(&line.at, same) > 0.6
-                };
-                if !remains {
-                    read.push(line);
-                }
-            }
-            let read = marks::compared(read, inks, own as u8);
-            read.iter().for_each(|line| told[own].take(&line.at));
-            lines.extend(read);
-        }
-        let known = |at: &RotatedRect| {
-            let (taken, all) = told.iter().map(|told| told.count(at)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
-            2 * taken >= all
-        };
-        let rest: Vec<RotatedRect> = found.into_iter().filter(|at| !known(at)).collect();
-        for (at, laid) in rest.iter().zip(directions::settled(&rest)) {
-            lines.extend(self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > 50.0));
-        }
-        Ok(arranged(lines))
-    }
-
-    /// The lines on a sheet, also those of large letters, which look like text only from further away. When most are slanted,
-    /// they are looked for with the page turned as they lie, which finds them whole. On a sheet of `light` print that is likely.
-    fn detect_turned(&self, image: &OcrImage, light: bool) -> Result<Vec<RotatedRect>, OcrError> {
-        let look = |falls: f32, scale: f64| -> Result<Vec<RotatedRect>, OcrError> {
-            Ok(whole_rows(self.detect(image, falls, scale)?.iter().map(upright).collect()))
-        };
-        let slanted = |lines: &[RotatedRect]| directions::directions(lines).into_iter().next().filter(|falls| falls.abs() > 5.0);
-        let mut lines = look(0.0, if light { 0.5 } else { 1.0 })?;
-        match slanted(&lines) {
-            Some(falls) => {
-                let mut heights: Vec<f32> = lines.iter().map(RotatedRect::height).collect();
-                heights.sort_by(f32::total_cmp);
-                let small = heights.get(heights.len() / 4).copied().unwrap_or(0.0);
-                let near = look(falls, f64::from(48.0 / small.max(1.0)).clamp(0.4, 1.0))?;
-                let aside = |at: &RotatedRect| ((directions::falls(at) - falls + 45.0).rem_euclid(90.0) - 45.0).abs() > 8.0;
-                let (other, alike): (Vec<_>, Vec<_>) = lines.into_iter().partition(|at| at.width() >= 3.0 * at.height() && aside(at));
-                lines = near.into_iter().filter(|at| directions::covered(at, other.iter()) < 0.5).collect();
-                let missed: Vec<RotatedRect> = alike.into_iter().filter(|at| directions::covered(at, lines.iter()) < 0.5).collect();
-                lines.extend(other);
-                lines.extend(missed);
-            }
-            None if light => lines = look(0.0, 1.0)?,
-            None => {}
-        }
-        for scale in [1.0 / 3.0, 1.0 / 9.0] {
-            for large in look(0.0, scale)?.into_iter().filter(|at| f64::from(at.height()) * scale > 32.0) {
-                // The letters it is of may have been found one by one.
-                let part = |at: &&RotatedRect| directions::covered(at, std::iter::once(&large)) > 0.7;
-                let inside: Vec<&RotatedRect> = lines.iter().filter(part).collect();
-                let letters = inside.iter().all(|at| at.height() > 0.6 * large.height() && at.width() < 0.8 * large.width());
-                if letters && directions::covered(&large, lines.iter().filter(|at| !part(at))) < 0.5 {
-                    lines.retain(|at| !part(&at));
-                    lines.push(large);
-                }
-            }
-        }
-        Ok(lines)
     }
 
     /// Read the line found in `at`, which lies as `laid` says when it isn't level. `None` when it says nothing.
