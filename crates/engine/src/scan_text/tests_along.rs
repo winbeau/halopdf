@@ -5,7 +5,7 @@ use halopdf_fonts::GlyphOutline;
 use halopdf_ocr::PlacedWord;
 use halopdf_render::{PageRenderer, RenderRequest};
 
-use super::faces::{Em, stamp};
+use super::faces::{Em, stamp, thickened};
 use crate::{DocId, Edit, Session, export};
 
 const PAPER: [f32; 3] = [0.95, 0.94, 0.91];
@@ -33,16 +33,18 @@ struct Row {
     em: f64,
     colour: [f32; 3],
     ink: Ink,
+    /// How much thicker than its face it is printed (ems, on each side of a stroke).
+    spread: f64,
 }
 
 const fn row(text: &'static str, at: [f64; 2], falls: f64) -> Row {
-    Row { text, at, falls, em: 34.0, colour: BLACK, ink: Ink::Hides(1.0) }
+    Row { text, at, falls, em: 34.0, colour: BLACK, ink: Ink::Hides(1.0), spread: 0.01 }
 }
 
 /// A pale mark that says "internal use only" all over the page, and lines of text over it.
 fn marked(colour: [f32; 3], ink: Ink) -> Vec<Row> {
-    let mark = |at| Row { em: 44.0, colour, ink, ..row("仅供内部使用", at, -35.0) };
-    let mut rows: Vec<Row> = (0..12).map(|k| mark([30.0 + 330.0 * f64::from(k % 4), 330.0 + 260.0 * f64::from(k / 4)])).collect();
+    let mark = |at| Row { em: 44.0, colour, ink, spread: 0.03, ..row("仅供内部使用", at, -35.0) };
+    let mut rows: Vec<Row> = (0..12).map(|k| mark([-60.0 + 250.0 * f64::from(k % 4), 420.0 + 170.0 * f64::from(k / 4)])).collect();
     let text = ["活动面向全体学员开放报名", "每位学员最多选择两门课程", "上课地点在东楼二层请准时", "课程结束后统一组织考核"];
     rows.extend(text.into_iter().zip(0..).map(|(text, k)| row(text, [120.0, 250.0 + 90.0 * f64::from(k)], 0.0)));
     rows
@@ -71,34 +73,50 @@ fn turned(mut glyph: GlyphOutline, falls: f64) -> GlyphOutline {
     glyph
 }
 
-/// The page with `rows` on it, one over the other.
-fn printed(rows: &[Row]) -> Vec<u8> {
-    let mut px = vec![PAPER; SIZE.0 * SIZE.1];
-    for row in rows {
-        let mut cover = vec![0.0f32; px.len()];
-        let (sin, cos) = row.falls.to_radians().sin_cos();
-        let mut pen = 0.0;
-        for c in row.text.chars() {
-            let g = glyph(c);
-            let at = [row.at[0] + pen * cos, row.at[1] + pen * sin];
-            pen += g.width * row.em;
-            let s = stamp(&turned(g, row.falls), Em { across: row.em, down: row.em }, at, [0.9; 2]);
-            for (i, v) in s.ink.v.iter().enumerate() {
-                let (x, y) = (s.x + (i % s.ink.w) as i64, s.y + (i / s.ink.w) as i64);
-                if (0..SIZE.0 as i64).contains(&x) && (0..SIZE.1 as i64).contains(&y) {
-                    cover[y as usize * SIZE.0 + x as usize] += v;
-                }
+/// How much of each pixel the ink of `row` covers.
+fn cover(row: &Row) -> Vec<f32> {
+    let mut cover = vec![0.0f32; SIZE.0 * SIZE.1];
+    let (sin, cos) = row.falls.to_radians().sin_cos();
+    let mut pen = 0.0;
+    for c in row.text.chars() {
+        let g = glyph(c);
+        let at = [row.at[0] + pen * cos, row.at[1] + pen * sin];
+        pen += g.width * row.em;
+        let s = stamp(&turned(thickened(&g, [row.spread; 2]), row.falls), Em { across: row.em, down: row.em }, at, [0.9; 2]);
+        for (i, v) in s.ink.v.iter().enumerate() {
+            let (x, y) = (s.x + (i % s.ink.w) as i64, s.y + (i / s.ink.w) as i64);
+            if (0..SIZE.0 as i64).contains(&x) && (0..SIZE.1 as i64).contains(&y) {
+                cover[y as usize * SIZE.0 + x as usize] += v;
             }
         }
-        for (p, v) in px.iter_mut().zip(cover).filter(|(_, v)| *v > 0.0) {
-            let v = v.min(1.0);
+    }
+    cover.iter().map(|v| v.min(1.0)).collect()
+}
+
+/// The page with `rows` on it, one over the other, on paper whose pixels are off by up to `grain`.
+fn printed(rows: &[Row], grain: f32) -> Vec<u8> {
+    let mut px = vec![PAPER; SIZE.0 * SIZE.1];
+    for row in rows {
+        for (p, v) in px.iter_mut().zip(cover(row)).filter(|(_, v)| *v > 0.0) {
             *p = [0, 1, 2].map(|c| match row.ink {
                 Ink::Hides(much) => p[c] * (1.0 - v * much) + row.colour[c] * v * much,
                 Ink::Through(much) => p[c] * (1.0 - v * much * (1.0 - row.colour[c])),
             });
         }
     }
-    px.iter().flat_map(|c| [c[0], c[1], c[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)).collect()
+    let mut state = 0x2545_f491_4f6c_dd1du64;
+    let mut speck = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        grain * ((state >> 40) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0)
+    };
+    px.iter()
+        .flat_map(|c| {
+            let off = speck();
+            [c[0] + off, c[1] + off, c[2] + off, 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+        })
+        .collect()
 }
 
 /// The words of `rows`, each in its own box, `off` degrees out.
@@ -125,8 +143,8 @@ fn words(rows: &[Row], off: f64) -> Vec<PlacedWord> {
     out
 }
 
-fn opened(rows: &[Row], off: f64) -> (Session, DocId) {
-    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, &printed(rows)).unwrap();
+fn opened(rows: &[Row], grain: f32, off: f64) -> (Session, DocId) {
+    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, &printed(rows, grain)).unwrap();
     let mut s = Session::new();
     let bytes = s.create_from_images_with_resolution(&[("scan.png".into(), png)], crate::ImageResolution::Dpi(150.0)).unwrap();
     let id = s.open("scan.pdf", None, bytes, None).unwrap();
@@ -142,15 +160,18 @@ fn shown(s: &Session, id: DocId) -> Vec<u8> {
     out.rgba.to_vec()
 }
 
-fn block(s: &Session, id: DocId, says: &str) -> (usize, String) {
+/// The paragraph that says `says`; of several the one nearest to where `row` is.
+fn block(s: &Session, id: DocId, says: &str, row: &Row) -> (usize, String) {
     let blocks = s.get(id).unwrap().text_blocks(0);
-    let found = blocks.iter().position(|b| b.editor_text.contains(says));
+    let at = [row.at[0] * POINT, (SIZE.1 as f64 - row.at[1]) * POINT];
+    let off = |b: &halopdf_edit::TextBlock| (b.frame.origin[0] - at[0]).hypot(b.frame.origin[1] - at[1]);
+    let found = (0..blocks.len()).filter(|i| blocks[*i].editor_text.contains(says)).min_by(|a, b| off(&blocks[*a]).total_cmp(&off(&blocks[*b])));
     let found = found.unwrap_or_else(|| panic!("{says:?} in {:?}", blocks.iter().map(|b| &b.editor_text).collect::<Vec<_>>()));
     (found, blocks[found].editor_text.clone())
 }
 
-fn retype(s: &mut Session, id: DocId, from: &str, to: &str) {
-    let (block, text) = block(s, id, from);
+fn retype(s: &mut Session, id: DocId, row: &Row, from: &str, to: &str) {
+    let (block, text) = block(s, id, from, row);
     s.apply(id, Edit::EditTextBlock { page: 0, block, text: text.replacen(from, to, 1), style: Default::default() }).unwrap();
 }
 
@@ -167,39 +188,50 @@ fn keep(name: &str, pages: &[&[u8]]) {
     std::fs::write(std::path::Path::new(&dir).join(format!("{name}.png")), png).unwrap();
 }
 
-/// Change `old` for `new` in row `index` of `rows` and give how far the page is from one printed so, as a share of the change.
-/// Whatever is further from the row than its letters are high keeps its pixels, the words lie as they did, and a file saved
-/// and opened again shows the same.
-fn changed(name: &str, rows: &[Row], index: usize, old: &'static str, new: &str) -> f64 {
-    let (mut s, id) = opened(rows, 0.0);
+/// How a change came out: how far the page is from one printed so, as a share of the change; and how much of the other ink the
+/// changed letters covered is missing where they are gone, 0 none and 1 all of it.
+#[derive(Clone, Copy, Debug)]
+struct Outcome {
+    error: f64,
+    gap: f64,
+}
+
+/// Change `old` for `new` in row `index` of `rows`. Whatever is further from the row than its letters are high keeps its pixels,
+/// and so do the letters before the change; the words lie as they did, and a file saved and opened again shows the same.
+fn changed(name: &str, rows: &[Row], index: usize, old: &'static str, new: &str) -> Outcome {
+    changed_on(0.0, name, rows, index, old, new)
+}
+
+fn changed_on(grain: f32, name: &str, rows: &[Row], index: usize, old: &'static str, new: &str) -> Outcome {
+    let (mut s, id) = opened(rows, grain, 0.0);
     let before = shown(&s, id);
     let own = rows[index];
     let text: String = own.text.replacen(old, new, 1);
     let mut other = rows.to_vec();
     other[index].text = String::leak(text.clone());
-    let wanted = printed(&other);
+    let wanted = printed(&other, grain);
     let hidden = |s: &Session| {
         let says = |b: &halopdf_edit::TextBlock| (b.editor_text.split_whitespace().collect::<String>(), b.invisible);
         s.get(id).unwrap().text_blocks(0).iter().map(says).collect::<Vec<_>>()
     };
     let mut texts = hidden(&s);
-    let first = texts.iter().position(|(t, _)| t.contains(old)).unwrap();
-    texts[first].0 = texts[first].0.replacen(old, new, 1);
-    retype(&mut s, id, old, new);
+    let changes = block(&s, id, old, &own).0;
+    texts[changes].0 = texts[changes].0.replacen(old, new, 1);
+    retype(&mut s, id, &own, old, new);
     let after = shown(&s, id);
     keep(name, &[&before, &after, &wanted]);
     assert_eq!(hidden(&s), texts, "{name}");
     assert!(texts.iter().all(|(_, hidden)| *hidden), "{name}: nothing is typed over the scan");
-    let (found, _) = block(&s, id, &text);
+    let (found, _) = block(&s, id, &text, &own);
     let frame = s.get(id).unwrap().text_blocks(0)[found].frame;
     let falls = -frame.along[1].atan2(frame.along[0]).to_degrees();
     assert!(((falls - own.falls + 540.0).rem_euclid(360.0) - 180.0).abs() < 0.3, "{name}: the words fall by {falls}, the row by {}", own.falls);
-    // Away from the row, and with nothing longer than it was, the page is as it was.
     let (sin, cos) = own.falls.to_radians().sin_cos();
+    let kept: f64 = own.text[..own.text.find(old).unwrap()].chars().map(|c| glyph(c).width).sum::<f64>() * own.em;
     for i in 0..SIZE.0 * SIZE.1 {
         let p = [(i % SIZE.0) as f64 + 0.5 - own.at[0], (i / SIZE.0) as f64 + 0.5 - own.at[1]];
-        let down = p[1] * cos - p[0] * sin;
-        if down.abs() > 1.4 * own.em {
+        let (along, down) = (p[0] * cos + p[1] * sin, p[1] * cos - p[0] * sin);
+        if down.abs() > 1.4 * own.em || along < kept - 0.3 * own.em {
             assert_eq!(before[i * 4..i * 4 + 3], after[i * 4..i * 4 + 3], "{name}: {} {}", i % SIZE.0, i / SIZE.0);
         }
     }
@@ -208,7 +240,16 @@ fn changed(name: &str, rows: &[Row], index: usize, old: &'static str, new: &str)
     assert_eq!(apart(&shown(&again, saved), &after), 0.0, "{name}: opened again");
     s.undo(id).unwrap();
     assert_eq!(apart(&shown(&s, id), &before), 0.0, "{name}: undone");
-    apart(&after, &wanted) / apart(&before, &wanted)
+    // Where the letters are gone from other ink.
+    let (was, is) = (cover(&own), cover(&other[index]));
+    let others: Vec<Vec<f32>> = rows.iter().enumerate().filter(|(i, r)| *i != index && r.colour != own.colour).map(|(_, r)| cover(r)).collect();
+    let gone: Vec<usize> = (0..was.len()).filter(|i| was[*i] > 0.5 && is[*i] < 0.02 && others.iter().any(|o| o[*i] > 0.6)).collect();
+    let bare = printed(&[other[index]], grain);
+    let there = |a: &[u8], b: &[u8]| gone.iter().map(|i| apart(&a[i * 4..i * 4 + 3], &b[i * 4..i * 4 + 3])).sum::<f64>();
+    let gap = if gone.len() < 12 { 0.0 } else { there(&after, &wanted) / there(&bare, &wanted) };
+    let out = Outcome { error: apart(&after, &wanted) / apart(&before, &wanted), gap };
+    println!("{name}: error {:.3}, gap {:.3} of {} pixels", out.error, out.gap, gone.len());
+    out
 }
 
 #[test]
@@ -223,8 +264,7 @@ fn a_line_that_runs_any_way_is_changed_along_it() {
         ("Chinese climbs 20", row("程序设计竞赛参赛证书", [150.0, 500.0], -20.0), "参赛", "获奖"),
     ];
     for (name, row, old, new) in cases {
-        let error = changed(name, &[row], 0, old, new);
-        println!("{name}: {error:.3}");
+        let Outcome { error, .. } = changed(name, &[row], 0, old, new);
         assert!(error < 0.2, "{name}: {error} off");
     }
 }
@@ -244,16 +284,24 @@ fn text_and_the_mark_that_crosses_it_are_changed_one_without_the_other() {
         let (text, mark) = if over { (1, 4 + 5) } else { (12 + 1, 5) };
         let body = changed(&format!("{name}, text"), &rows, text, "选择", "报读");
         let own = changed(&format!("{name}, mark"), &rows, mark, "内部", "外部");
-        println!("{name}: {body:.3} and {own:.3}");
-        assert!(body < 0.2 && own < 0.35, "{name}: {body} and {own} off");
+        assert!(body.error < 0.2 && body.gap <= 0.15, "{name}: {body:?}");
+        assert!(own.error < 0.35 && own.gap <= 0.15, "{name}: {own:?}");
     }
 }
 
 #[test]
 fn text_under_a_seal_is_changed_and_the_seal_stays() {
-    let seal = Row { em: 60.0, colour: [0.82, 0.16, 0.16], ink: Ink::Through(0.95), ..row("专用章", [330.0, 330.0], 0.0) };
+    let seal = Row { em: 60.0, colour: [0.82, 0.16, 0.16], ink: Ink::Through(0.95), spread: 0.03, ..row("专用章", [330.0, 330.0], 0.0) };
     let rows = [row("单位名称示例贸易公司", [200.0, 310.0], 0.0), row("签署日期另行通知", [200.0, 420.0], 0.0), seal];
-    let error = changed("seal", &rows, 0, "贸易", "建筑");
-    println!("seal: {error:.3}");
-    assert!(error < 0.2, "{error} off");
+    let out = changed("seal", &rows, 0, "贸易", "建筑");
+    assert!(out.error < 0.2 && out.gap <= 0.15, "{out:?}");
+}
+
+/// Paper has a grain, and what is put where a word was has one too; the letters that stay keep the one they have.
+#[test]
+fn letters_that_stay_keep_every_pixel_on_grainy_paper() {
+    for (name, falls) in [("grain", 0.0), ("grain, climbs 35", -35.0)] {
+        let out = changed_on(0.02, name, &[row("group meeting notes", [150.0, 600.0], falls)], 0, "notes", "minutes");
+        assert!(out.error < 0.3, "{name}: {out:?}");
+    }
 }
