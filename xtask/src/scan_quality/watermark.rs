@@ -4,8 +4,10 @@
 //! the page is compared with the same page printed with the other word. Pages of real text under a watermark are measured the
 //! same way ([`super::typed`]).
 
+use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -86,6 +88,8 @@ struct Truth {
     falls: Option<f64>,
     /// Its characters stand upright, one under the other.
     column: bool,
+    /// How many spaces it has.
+    spaces: usize,
     letters: Vec<Letter>,
     block: Option<usize>,
 }
@@ -127,6 +131,16 @@ fn letters_of(text: &str) -> Vec<char> {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+/// Which line of the paragraph `text` says `row`.
+fn line_of<'a>(text: &'a str, row: &[char]) -> &'a str {
+    text.split('\n').rev().max_by_key(|line| in_both(row, &letters_of(line))).unwrap_or_default()
+}
+
+/// How many spaces there are between the words of `text`.
+fn spaces(text: &str) -> usize {
+    text.split_whitespace().count().saturating_sub(1)
+}
+
 /// The paragraph `text` with `old` changed for `new` in the line of it that says `row`. `None` when that line hasn't got it.
 fn replaced(text: &str, row: &[char], old: &str, new: &str) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
@@ -145,6 +159,8 @@ struct Read {
 
 /// The room Edit text has around a paragraph's box (points, at 100%).
 const ROOM: f64 = 2.0;
+/// How far from its sides a press still means it (points, at 100%).
+const EDGE_REACH: f64 = 8.0;
 
 /// How much text in `frame` falls: degrees, clockwise.
 fn falls(frame: &Tilted) -> f64 {
@@ -185,10 +201,11 @@ impl Read {
         Ok(Read { blocks, frames, scale })
     }
 
-    /// The paragraph a press at `p` means.
+    /// The paragraph a press at `p` means. Beside its first and its last letter a box is caught from further away.
     fn pressed(&self, p: [f64; 2]) -> Option<usize> {
-        let texts: Vec<(Tilted, usize)> = self.frames.iter().copied().zip(self.blocks.iter().map(|b| b.rows.len())).collect();
-        meant(&texts, ROOM * self.scale, p)
+        let texts =
+            |more: f64| self.frames.iter().map(|f| f.grown(more * self.scale, 0.0)).zip(self.blocks.iter().map(|b| b.rows.len())).collect::<Vec<_>>();
+        meant(&texts(0.0), ROOM * self.scale, p).or_else(|| meant(&texts(EDGE_REACH), ROOM * self.scale, p))
     }
 
     /// Give each row the paragraph that is it, the surest first. One paragraph can be as many rows as it has.
@@ -216,12 +233,13 @@ impl Read {
 }
 
 /// What was found of the rows of one part: how many of them, of their characters and of the clicks on them, each beside how
-/// many there are; and the furthest a direction is off (degrees).
+/// many there are; the furthest a direction is off (degrees); and how many spaces are read where there are none, or missing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Tally {
     found: [usize; 3],
     all: [usize; 3],
     off: f64,
+    spaces: usize,
 }
 
 /// How far two directions are apart (degrees).
@@ -258,7 +276,8 @@ fn measured(read: &Read, rows: &[Truth]) -> Vec<Tally> {
         let right = presses.iter().filter(|p| read.pressed(**p) == Some(block)).count();
         let read_right = in_both(&text, &letters_of(&read.blocks[block].editor_text));
         let off = row.falls.map_or(0.0, |falls| turn_between(falls, self::falls(&read.frames[block])));
-        Tally { found: [1, read_right, right], all, off }
+        let strange = spaces(line_of(&read.blocks[block].editor_text, &text)).abs_diff(row.spaces);
+        Tally { found: [1, read_right, right], all, off, spaces: strange }
     };
     rows.iter().zip(presses(rows)).map(one).collect()
 }
@@ -269,7 +288,7 @@ fn tallies(rows: &[Truth], measured: &[Tally]) -> [Tally; 3] {
     for (row, one) in rows.iter().zip(measured) {
         let sum = &mut out[row.part()];
         let add = |a: [usize; 3], b: [usize; 3]| [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-        *sum = Tally { found: add(sum.found, one.found), all: add(sum.all, one.all), off: sum.off.max(one.off) };
+        *sum = Tally { found: add(sum.found, one.found), all: add(sum.all, one.all), off: sum.off.max(one.off), spaces: sum.spaces + one.spaces };
     }
     out
 }
@@ -278,9 +297,12 @@ fn tallies(rows: &[Truth], measured: &[Tally]) -> [Tally; 3] {
 fn listed(read: &Read, rows: &[Truth], measured: &[Tally]) -> String {
     let line = |(row, one): (&Truth, &Tally)| {
         let (text, all, found) = (row.text().iter().collect::<String>(), one.all, one.found);
-        let whole = found == all && one.off <= 1.0;
+        let whole = found == all && one.off <= 1.0 && one.spaces == 0;
         let what = row.block.map_or("not found".to_owned(), |block| {
-            format!("{}/{} read, {}/{} clicks, {:.1}° off: {:?}", found[1], all[1], found[2], all[2], one.off, read.blocks[block].editor_text)
+            format!(
+                "{}/{} read, {}/{} clicks, {:.1}° off, {} spaces wrong: {:?}",
+                found[1], all[1], found[2], all[2], one.off, one.spaces, read.blocks[block].editor_text
+            )
         });
         format!("{} {:?} {text}: {what}\n", if whole { "    " } else { "MISS" }, row.kind)
     };
@@ -455,8 +477,8 @@ fn around(page: &Page, letters: &[Letter]) -> Page {
 }
 
 impl Bench {
-    /// Measure one sample. Whether it is as good as recorded.
-    fn case(&mut self, case: &Case) -> Result<bool> {
+    /// Measure one sample, and write what comes out to `told`. Whether it is as good as recorded.
+    fn case(&self, case: &Case, told: &mut String) -> Result<bool> {
         let Case { name, ppi, sheet, changes, typed } = case;
         let known = KNOWN.iter().find(|(of, _)| of == name).map(|(_, known)| known).context("no numbers are recorded for it")?;
         let texts = sheet.rows.iter().map(|row| sheet.letters(row)).collect::<Result<Vec<_>>>()?;
@@ -467,6 +489,7 @@ impl Bench {
                 kind: row.kind,
                 falls: row.falls().map(|falls| falls + sheet.turned),
                 column: row.way == Way::Stacked,
+                spaces: spaces(&row.text),
                 letters: texts[*i].clone(),
                 block: None,
             }
@@ -497,20 +520,27 @@ impl Bench {
             std::fs::write(dir.join(format!("watermark-{name}.txt")), listed(&read, &rows, &measured))?;
             std::fs::write(dir.join(format!("watermark-{name}.tsv")), walk(&rows, *ppi))?;
         }
-        println!("{name}: {} paragraphs, read in {took:.2} s", read.blocks.len());
+        writeln!(told, "{name}: {} paragraphs, read in {took:.2} s", read.blocks.len())?;
         let moved = was.px.iter().zip(&shown(&picture, *ppi)?.px).filter(|(a, b)| a != b).count();
         if moved > 0 {
-            println!("  {moved} pixels are others before anything is changed");
+            writeln!(told, "  {moved} pixels are others before anything is changed")?;
         }
         for (part, tally) in ["level", "turned", "round"].into_iter().zip(&tallies).filter(|(_, t)| t.all[0] > 0) {
             let share = |k: usize| format!("{}/{}", tally.found[k], tally.all[k]);
             let off = if part == "round" || tally.found[0] == 0 { "    –".into() } else { format!("{:>5.1}", tally.off) };
-            println!("  {part:<7} rows {:>7}   characters {:>9}   clicks {:>9}   furthest off {off}°", share(0), share(1), share(2));
+            writeln!(
+                told,
+                "  {part:<7} rows {:>7}   characters {:>9}   clicks {:>9}   furthest off {off}°   spaces wrong {}",
+                share(0),
+                share(1),
+                share(2),
+                tally.spaces
+            )?;
         }
         let mut good =
             tallies[0].found.iter().zip(known.level).all(|(a, b)| *a >= b) && tallies[1].found.iter().zip(known.turned).all(|(a, b)| *a >= b);
         if !good {
-            println!("  LESS than recorded: {:?} of the level rows, {:?} of the turned ones", known.level, known.turned);
+            writeln!(told, "  LESS than recorded: {:?} of the level rows, {:?} of the turned ones", known.level, known.turned)?;
         }
         for (k, Change(row, old, new)) in changes.iter().enumerate() {
             let own = &sheet.rows[*row];
@@ -564,14 +594,15 @@ impl Bench {
             good &= fine;
             let gap = if out.crossed < 12 { "   –          ".into() } else { format!("{:>4.2} of {:>4} px", out.gap, out.crossed) };
             let what = format!("{old} → {new}");
-            println!(
+            writeln!(
+                told,
                 "  change {what:<24} error {:>6.3} {limit:>6.3} {}  gap {gap}  elsewhere {:>6} px, at most {:>3}  {:.2} s  {how}",
                 out.error,
                 if fine { "ok   " } else { "WORSE" },
                 out.elsewhere.0,
                 out.elsewhere.1,
                 out.took
-            );
+            )?;
             let wide: Vec<Letter> = texts[*row].iter().copied().chain(sheet.letters(&other[*row])?).collect();
             let cuts = [&was, &after, &want].map(|page| around(page, &wide));
             self.keep(&format!("watermark-{name}-{}", k + 1), &cuts.each_ref())?;
@@ -579,13 +610,26 @@ impl Bench {
         Ok(good)
     }
 
-    /// The group. How many samples came out worse than recorded.
-    pub(super) fn watermarks(&mut self, only: Option<&str>) -> Result<usize> {
-        let mut bad = 0;
-        for case in cases(&mut self.fonts)?.iter().filter(|c| only.is_none_or(|only| c.name.contains(only))) {
-            bad += usize::from(!self.case(case).with_context(|| case.name)?);
-        }
-        Ok(bad)
+    /// The group, `at_once` samples at a time. How many came out worse than recorded.
+    pub(super) fn watermarks(&mut self, only: Option<&str>, at_once: usize) -> Result<usize> {
+        let mut cases = cases(&mut self.fonts)?;
+        cases.retain(|c| only.is_none_or(|only| c.name.contains(only)));
+        let (bench, next) = (&*self, AtomicUsize::new(0));
+        let work = || -> Result<usize> {
+            let mut bad = 0;
+            while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
+                let mut told = String::new();
+                let good = bench.case(case, &mut told).with_context(|| case.name);
+                // What was measured until something went wrong is worth seeing too.
+                print!("{told}");
+                bad += usize::from(!good?);
+            }
+            Ok(bad)
+        };
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..at_once.max(1)).map(|_| scope.spawn(work)).collect();
+            workers.into_iter().map(|w| w.join().map_err(|_| anyhow!("a sample stopped short"))?).sum()
+        })
     }
 
     /// What is found on the first page of a real scan: how many paragraphs and where, never what they say. With `change`, a
