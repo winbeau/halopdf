@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use halopdf_geom::Tilted;
 
-use super::kinds::Ink;
+use super::kinds::{Ink, NEARLY_AS_DARK, mixed_up};
 use super::pixels::{Box4, Crossed, Field, Lifted, Paper, Picture, blur_of, grown, length, lift_crossed, paper_under, percentile, sub};
 
 /// How many inks are told apart.
@@ -396,7 +396,9 @@ fn inks(
             }
         }
     }
-    let told = whose(&centres, ink, &others_inks(around, line));
+    let others = others_inks(around, line);
+    let mixed = mixed_up(ink, &others);
+    let told = if mixed { whose(&centres, ink, &others) } else { vec![None; count] };
     for (score, told) in scores.iter_mut().zip(&told) {
         match told {
             Some(true) => *score = score.max(0.9),
@@ -465,7 +467,7 @@ fn inks(
     }
     // A row in the same ink that crosses the line is told from it by its letters, once these are known.
     // One that is known to be in another ink isn't that.
-    let other = |row: &Beside| row.ink.zip(ink).is_some_and(|(a, b)| another(a.taken, b.taken));
+    let other = |row: &Beside| mixed && row.ink.zip(ink).is_some_and(|(a, b)| another(a.taken, b.taken));
     let same = !own.contains(&false) && around.iter().any(|row| row.at.along[1].abs() > 0.08 && row.at.overlaps(&level) && !other(row));
     (best > 0.35 && (same || own.contains(&false))).then_some(Inks {
         own,
@@ -768,6 +770,8 @@ pub(super) struct Layers<'a> {
     paper: Arc<Vec<[f32; 3]>>,
     /// What all ink takes from the paper.
     away: Vec<[f32; 3]>,
+    /// How the inks look alone doesn't tell them apart ([`mixed_up`]).
+    pub(super) mixed: bool,
     /// Which pixels aren't bare paper, which are the line's own ink, and which are ink that lies over it.
     inked: Vec<bool>,
     own: Vec<bool>,
@@ -895,8 +899,6 @@ const COVERS: f32 = 0.55;
 /// Where it covers less than this, what is under it is seen as well as beside it. Where it covers more, that goes by what is
 /// beside too, the more so the less can be told ([`Mix::through`]).
 const SEEN: f32 = 0.1;
-/// From this share of another ink on, what is strongest of one can be mistaken for it: a mark is worn, or letters have dark rims.
-const NEARLY_AS_DARK: f32 = 0.6;
 /// From this share of what its ink takes on a pixel is one of a line's darkest, and how many of these together are a stroke.
 const WHOLE: f32 = 0.8;
 const FIRM: usize = 12;
@@ -1049,6 +1051,7 @@ impl<'a> Layers<'a> {
             faint,
             paper,
             away,
+            mixed: mixed_up(ink, &others_inks(rows, line)),
             inked,
             own,
             over,
@@ -1093,7 +1096,7 @@ impl<'a> Layers<'a> {
     fn wanted(&self) -> impl Fn(&usize) -> bool + use<> {
         let (w, h) = (self.picture.w, self.picture.h);
         let high = self.line[3] - self.line[1];
-        let part = grown(self.line, 0.6 * high, 0.4 * high, w, h);
+        let part = if self.mixed { grown(self.line, 0.6 * high, 0.4 * high, w, h) } else { grown(self.line, high, 0.45 * high, w, h) };
         move |i| (part[0]..part[2]).contains(&(i % w)) && (part[1]..part[3]).contains(&(i / w))
     }
 
@@ -1148,7 +1151,7 @@ impl<'a> Layers<'a> {
         let without = |i: usize, taken| mix.without(i, picture.px[i], taken);
         // All of a letter that is known goes, however faint its edge.
         let drawn_on = drawn.map(|drawn| drawn.taken.iter().map(|t| length(*t) > 0.006).collect());
-        let soft = drawn.is_none().then_some(&covers[..]);
+        let soft = (drawn.is_none() && self.mixed).then_some(&covers[..]);
         let lifted =
             lift_crossed(picture, line, Crossed { sure: drawn_on, soft, taken: &taken, under: &beneath, hidden, without: &without, bare, faint })?;
         Some((lifted, mix))
@@ -1166,7 +1169,8 @@ impl<'a> Layers<'a> {
             let by_colour = || {
                 let dark = self.darks.get(usize::from(which[i]).checked_sub(1)?).filter(|dark| hue(**dark, self.strong) < HUE)?;
                 let [other, own] = shares(away[i], *dark, self.strong);
-                (other < COVERS).then(|| self.strong.map(|v| v * (own / (1.0 - other)).min(1.0)))
+                let beside = if self.mixed { 1.0 - other } else { 1.0 };
+                (other < COVERS).then(|| self.strong.map(|v| v * (own / beside).min(1.0)))
             };
             if let Some(taken) = self.seen[i].or(drawn.map(|drawn| drawn.taken[i])).or_else(by_colour) {
                 (left[i], blind[i]) = (self.gate(taken), false);
@@ -1210,7 +1214,7 @@ impl<'a> Layers<'a> {
         let Beneath { mut under, mut covers, blind, half_seen, edge } = found;
         let holes: Vec<usize> = (0..left.len()).filter(|i| covers[*i] && blind[*i]).filter(&wanted).collect();
         go_on(&mut under, w, &blind, &holes, length(light), (1.1 * high) as usize);
-        if given.is_none() && hue(light, self.strong) < HUE {
+        if given.is_none() && self.mixed && hue(light, self.strong) < HUE {
             smooth(&mut under, w, &holes);
             // Its strokes are wider than a hair: what is thinner was drawn from one to the next where there was paper.
             let bare: Vec<bool> = under.iter().map(|under| length(*under) < 0.3 * length(light)).collect();
@@ -1226,7 +1230,7 @@ impl<'a> Layers<'a> {
         if given.is_some() {
             let guessed: Vec<usize> = (0..left.len()).filter(|i| covers[*i] && lit[*i] && self.seen[*i].is_none()).filter(&wanted).collect();
             smooth(&mut under, w, &guessed);
-            if hue(light, self.strong) < HUE {
+            if self.mixed && hue(light, self.strong) < HUE {
                 self.only_joined(&mut under, &covers, light);
             }
         }
@@ -1321,9 +1325,13 @@ impl<'a> Layers<'a> {
             match (self.seen[i], by_colour()) {
                 (Some(seen), _) => found.under[i] = self.gate(seen),
                 // What the line's ink isn't on stays as it is seen.
-                (None, Some([own, _])) if own < BARELY => found.covers[i] = false,
+                (None, Some([own, _])) if self.mixed && own < BARELY => found.covers[i] = false,
+                (None, Some([own, other])) if !self.mixed && own < COVERS => found.under[i] = self.gate(light.map(|v| v * other.min(1.0))),
                 _ => found.blind[i] = true,
             }
+        }
+        if !self.mixed {
+            return;
         }
         if hued {
             // On other ink too a sharpened picture has a light edge around strokes. What goes on under them is taken from beyond that.

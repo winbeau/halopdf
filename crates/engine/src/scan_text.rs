@@ -950,18 +950,19 @@ impl ScanText {
         let mut marks = repeats::marks(&all_rows, block, along);
         // One copy of a mark is printed as the others are.
         let said = |rows: &[Vec<halopdf_edit::text::OcrWord>]| rows.iter().flatten().flat_map(|w| w.text.chars()).collect::<String>();
+        // What each row is printed in tells their inks apart where they cross.
+        let inks = sight.map_or(&[][..], |sight| sight.row_inks());
+        let ink = own.and_then(|own| inks.get(own).copied().flatten());
+        let mixed = kinds::mixed_up(ink, &inks.iter().copied().flatten().collect::<Vec<_>>());
         let same = |other: &[Vec<halopdf_edit::text::OcrWord>]| other.len() == 1 && said(other) == said(rows);
         let kind = |other: &[Vec<halopdf_edit::text::OcrWord>]| {
             let first = |rows: &[Vec<halopdf_edit::text::OcrWord>]| Some(rows.first()?.first()?.at);
-            other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| kinds::alike(&a, &b))
+            mixed && other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| kinds::alike(&a, &b))
         };
         let known_face = || sight.and_then(|sight| sight.prints.face_of(same, 0.7).or_else(|| sight.prints.face_of(kind, KIND)));
         let face = face.or_else(|| known_face().filter(|_| !level));
         let repeated = own.is_some_and(|own| marks.iter().flatten().any(|at| *at == all_rows[own].at));
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
-        // What each row is printed in tells their inks apart where they cross.
-        let inks = sight.map_or(&[][..], |sight| sight.row_inks());
-        let ink = own.and_then(|own| inks.get(own).copied().flatten());
         let beside = |(i, row): (usize, &sight::SeenRow)| Beside { at: row.at, ink: inks.get(i).copied().flatten() };
         let rows_around: Vec<Beside> = all_rows.iter().enumerate().filter(|(_, row)| row.block != block).map(beside).collect();
         let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
@@ -2049,7 +2050,8 @@ impl Found {
         };
         let mut found = self.fitted(row, like, (faces, among)).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
-        let rest = Among::Rest { all: score(&found) >= LIKELY, dressed: mark };
+        let mixed = layers.mixed;
+        let rest = Among::Rest { all: score(&found) >= if mixed { LIKELY } else { NEARLY }, dressed: mark || !mixed };
         if among == Among::Usual && score(&found) < CLOSE && rest != (Among::Rest { all: false, dressed: false }) {
             // It may be a face that is seldom used, or made to look otherwise.
             let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, rest));
@@ -2105,7 +2107,7 @@ impl Found {
                 break;
             }
         }
-        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= CROSSED)).unwrap_or(self)
+        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= if layers.mixed { CROSSED } else { GOOD })).unwrap_or(self)
     }
 }
 

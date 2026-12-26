@@ -5,6 +5,7 @@
 use halopdf_geom::Tilted;
 
 use super::fit::spread;
+use super::pixels::{length, percentile};
 use super::sight::Sight;
 
 /// How far around another row its ink may still be (heights of that row).
@@ -19,6 +20,21 @@ const ENOUGH: usize = 40;
 pub(super) struct Ink {
     pub taken: [f32; 3],
     pub most: f32,
+}
+
+/// From this share of another ink on, what is strongest of one can be mistaken for it.
+pub(super) const NEARLY_AS_DARK: f32 = 0.6;
+
+/// Whether how the inks of a row, `own`, and of those that cross it, `others`, look alone doesn't tell them apart: a mark is worn and
+/// as dark as text in places, or a seal is nearly as strong as what is written over it.
+pub(super) fn mixed_up(own: Option<Ink>, others: &[Ink]) -> bool {
+    let strong = |ink: &Ink| length(ink.taken);
+    own.is_some_and(|own| {
+        others.iter().filter(|other| super::layers::another(own.taken, other.taken)).any(|other| {
+            let (light, dark) = if strong(&own) < strong(other) { (&own, other) } else { (other, &own) };
+            light.most.max(strong(light)) > NEARLY_AS_DARK * strong(dark)
+        })
+    })
 }
 
 /// Whether a row runs along a slant or turned, and not level on a page that was scanned a little askew.
@@ -51,7 +67,7 @@ pub(super) fn inks(page: &Sight) -> Vec<Option<Ink>> {
             all.get(all.len() / 2).copied()
         };
         let mut middle = middle;
-        Some(Ink { most: middle(&|ink| ink.most)?.most, ..middle(&|ink| super::pixels::length(ink.taken))? })
+        Some(Ink { most: middle(&|ink| ink.most)?.most, ..middle(&|ink| length(ink.taken))? })
     };
     found.iter().enumerate().map(shared).collect()
 }
@@ -78,7 +94,7 @@ fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<Ink> {
         return None;
     }
     // Specks of a worn mark are as dark as text is.
-    let strength = |share: f32| super::pixels::percentile(ink.iter().map(|(strong, _)| *strong).collect(), share);
+    let strength = |share: f32| percentile(ink.iter().map(|(strong, _)| *strong).collect(), share);
     let (usual, most) = (strength(0.6), strength(0.95));
     let whole: Vec<[f32; 3]> = ink.into_iter().filter(|(strong, _)| (0.75 * usual..=1.25 * usual).contains(strong)).map(|(_, c)| c).collect();
     let sum = whole.iter().fold([0.0f32; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
