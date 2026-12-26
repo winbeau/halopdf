@@ -60,8 +60,9 @@ fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<[f32; 3]> {
     if ink.len() < ENOUGH {
         return None;
     }
-    let strongest = super::pixels::percentile(ink.iter().map(|(strong, _)| *strong).collect(), 0.9);
-    let whole: Vec<[f32; 3]> = ink.into_iter().filter(|(strong, _)| (0.8 * strongest..=1.15 * strongest).contains(strong)).map(|(_, c)| c).collect();
+    // Specks of a worn mark are as dark as text is.
+    let usual = super::pixels::percentile(ink.iter().map(|(strong, _)| *strong).collect(), 0.6);
+    let whole: Vec<[f32; 3]> = ink.into_iter().filter(|(strong, _)| (0.75 * usual..=1.25 * usual).contains(strong)).map(|(_, c)| c).collect();
     let sum = whole.iter().fold([0.0f32; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
     Some(sum.map(|v| v / whole.len().max(1) as f32))
 }
