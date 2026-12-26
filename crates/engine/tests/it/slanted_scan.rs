@@ -104,7 +104,8 @@ fn rows_in_every_direction_become_paragraphs_along_their_text() {
 /// Rows with a watermark across them are read whole and one after the other; the watermark comes after them, each copy by itself.
 #[test]
 fn text_under_a_watermark_is_copied_without_it() {
-    let marks: Vec<Row> = [[60.0, 200.0], [230.0, 230.0], [400.0, 260.0], [120.0, 380.0], [330.0, 400.0]].map(|at| ("SAMPLE 2026", at, -35.0, 26.0)).to_vec();
+    let marks: Vec<Row> =
+        [[60.0, 200.0], [230.0, 230.0], [400.0, 260.0], [120.0, 380.0], [330.0, 400.0]].map(|at| ("SAMPLE 2026", at, -35.0, 26.0)).to_vec();
     let mut session = Session::new();
     let id = session.open("scan.pdf", None, scan(&TEXT, &marks, 0.0), None).unwrap();
     session.recognize_text(id, &[], OcrSettings { native_text_only: true, ..Default::default() }).unwrap();
@@ -112,7 +113,8 @@ fn text_under_a_watermark_is_copied_without_it() {
     let said: Vec<&str> = blocks.iter().map(|(block, _)| block.editor_text.as_str()).collect();
     assert_eq!(said, [TEXT.map(|row| row.0).to_vec(), vec!["SAMPLE 2026"; 5]].concat());
     TEXT.iter().for_each(|row| is_there(&blocks, row, "text"));
-    let one_by_one = |at: &Row| blocks[4..].iter().map(|(_, frame)| (frame.centre()[0] - at.1[0]).hypot(frame.centre()[1] - at.1[1])).fold(f64::MAX, f64::min);
+    let one_by_one =
+        |at: &Row| blocks[4..].iter().map(|(_, frame)| (frame.centre()[0] - at.1[0]).hypot(frame.centre()[1] - at.1[1])).fold(f64::MAX, f64::min);
     assert!(marks.iter().all(|mark| one_by_one(mark) < 90.0), "{blocks:?}");
 }
 

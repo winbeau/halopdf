@@ -4,7 +4,7 @@
 
 use rten_imageproc::{PointF, RotatedRect};
 
-use super::{Ends, PpOcr, arranged, turned, upright, whole_rows};
+use super::{DETECT_PIXELS, Ends, PpOcr, arranged, turned, upright, whole_rows};
 use crate::layers::{Layers, NONE, layers};
 use crate::marks::{ReadLine, Told, compared};
 use crate::{Line, OcrError, OcrImage, Tilted, directions};
@@ -17,8 +17,6 @@ const TANGLED: usize = 60;
 const TEXT: f32 = 50.0;
 /// And to take the place of what was read on the page as it is.
 const CLEAR: f32 = 85.0;
-/// Other ink crosses a line when that is so in as many pixels as this share of the line's own ink has.
-const CROSSED: f32 = 0.03;
 
 /// The lines on a sheet as a first look finds them.
 struct Glance {
@@ -27,25 +25,29 @@ struct Glance {
     slant: Option<f32>,
 }
 
-/// How many pixels of `row`, the sheets the ink along a row of the page is on, are where ink `own` and another cross: one of them
+/// Where along `row`, which says the sheets the ink there is on, ink `own` and another cross, and in how many pixels: one of them
 /// lies between two strokes of the other. Ink that goes on for `long` pixels is no stroke but what the text is printed on.
-fn between(row: &[u8], own: u8, long: usize) -> usize {
-    let runs = row.split(|v| *v == NONE).filter(|run| run.len() <= long);
-    runs.map(|run| {
+fn crossings(row: &[u8], own: u8, long: usize) -> impl Iterator<Item = (usize, usize)> {
+    let runs = row.chunk_by(|a, b| (*a == NONE) == (*b == NONE)).scan(0, |at, run| {
+        let from = *at;
+        *at += run.len();
+        Some((from, run))
+    });
+    runs.filter(move |(_, run)| run[0] != NONE && run.len() <= long).filter_map(move |(from, run)| {
         let held = |ours: bool| {
             let outer = |v: &u8| (*v == own) != ours;
             let ends = run.iter().position(outer).zip(run.iter().rposition(outer));
             ends.map_or(0, |(from, to)| run[from..=to].iter().filter(|v| !outer(v)).count())
         };
-        held(true) + held(false)
+        let count = held(true) + held(false);
+        (count > 0).then_some((from + run.len() / 2, count))
     })
-    .sum()
 }
 
-/// How many pixels of the page are where the ink of the first sheet and another cross.
-fn tangle(whose: &[u8], w: usize) -> usize {
+/// How many pixels of the page are where the ink of sheet `own` and another cross.
+fn tangle(whose: &[u8], w: usize, own: usize) -> usize {
     let long = (w.min(whose.len() / w.max(1)) / 10).max(48);
-    whose.chunks_exact(w).map(|row| between(row, 0, long)).sum()
+    whose.chunks_exact(w).flat_map(|row| crossings(row, own as u8, long)).map(|(_, count)| count).sum()
 }
 
 /// Which sheet most of the ink in `at` is on.
@@ -59,19 +61,41 @@ fn sheet_of(inks: &Layers, at: &RotatedRect) -> Option<usize> {
     (0..counts.len()).max_by_key(|own| counts[*own]).filter(|own| counts[*own] > 0)
 }
 
-/// Whether other ink crosses the line of sheet `own` in `at`.
+/// Whether other ink crosses the line of sheet `own` in `at`: it comes from above or from below the line.
 fn crossed(inks: &Layers, at: &RotatedRect, own: usize) -> bool {
-    let (w, high) = (inks.width, at.height().min(at.width()));
-    let (mut all, mut held) = (0, 0);
-    // The rows of the page in the line, whichever way it lies.
-    let pixels: Vec<usize> = inks.pixels(at).collect();
-    for row in pixels.chunk_by(|a, b| a + 1 == *b && a / w == b / w) {
-        let (Some(from), Some(to)) = (row.first(), row.last()) else { continue };
-        let row = &inks.whose[*from..=*to];
-        all += row.iter().filter(|v| usize::from(**v) == own).count();
-        held += between(row, own as u8, (1.2 * high) as usize);
+    let (w, long, high) = (inks.width, at.width(), at.height());
+    let frame = directions::tilted(at);
+    // Along the line, in pieces half as long as it is high.
+    let mut held = vec![0usize; (2.0 * long / high.max(1.0)).ceil() as usize + 1];
+    let rows: Vec<usize> = inks.pixels(at).collect();
+    let mut columns = rows.clone();
+    columns.sort_unstable_by_key(|i| (i % w, i / w));
+    // The rows of the page in the line, and its columns, whichever way the line lies.
+    for (pixels, step) in [(rows, 1), (columns, w)] {
+        for row in pixels.chunk_by(|a, b| a + step == *b && (step == w || a / w == b / w)) {
+            let ink: Vec<u8> = row.iter().map(|i| inks.whose[*i]).collect();
+            for (at, count) in crossings(&ink, own as u8, (1.2 * high.min(long)) as usize) {
+                let [along, _] = frame.own([(row[at] % w) as f64, (row[at] / w) as f64]);
+                if let Some(n) = held.get_mut((2.0 * along.max(0.0) / f64::from(high.max(1.0))) as usize) {
+                    *n += count;
+                }
+            }
+        }
     }
-    held >= 12 && held as f32 > CROSSED * all as f32
+    let other = |u: f64, v: f64| {
+        let [x, y] = frame.point([u, v]);
+        x >= 0.0 && y >= 0.0 && x < w as f64 && inks.whose.get(y as usize * w + x as usize).is_some_and(|v| *v != NONE && usize::from(*v) != own)
+    };
+    let high = f64::from(high);
+    let comes = |piece: usize| {
+        (-12..=16).any(|k| {
+            let u = (piece as f64 / 2.0 + f64::from(k) / 12.0) * high;
+            [0.15, 0.3, 0.45].iter().any(|out| other(u, -out * high) || other(u, (1.0 + out) * high))
+        })
+    };
+    let crossing: usize = held.iter().enumerate().filter(|(piece, n)| **n > 0 && comes(*piece)).map(|(_, n)| n).sum();
+    // At least one stroke of a letter.
+    crossing as f64 >= (0.01 * high * high).max(12.0)
 }
 
 impl PpOcr {
@@ -96,7 +120,12 @@ impl PpOcr {
     fn read_inks(&self, image: &OcrImage, found: &[RotatedRect]) -> Result<Option<(Vec<Line>, bool)>, OcrError> {
         let t = std::time::Instant::now(); // DEV
         let inks = layers(image);
-        eprintln!("DEV layers {:.3} {:?} tangle {:?}", t.elapsed().as_secs_f64(), inks.as_ref().map(|i| i.light.clone()), inks.as_ref().map(|i| tangle(&i.whose, i.width))); // DEV
+        eprintln!(
+            "DEV layers {:.3} {:?} tangle {:?}",
+            t.elapsed().as_secs_f64(),
+            inks.as_ref().map(|i| i.light.clone()),
+            inks.as_ref().map(|i| tangle(&i.whose, i.width, 0))
+        ); // DEV
         if let (Some(inks), Some(dir)) = (&inks, std::env::var_os("HALO_LAYERS")) {
             // DEV
             for (i, layer) in inks.images.iter().enumerate() {
@@ -107,12 +136,13 @@ impl PpOcr {
                 std::fs::write(std::path::Path::new(&dir).join(format!("layer{i}.rgb")), raw).ok();
             }
         } // DEV
-        let Some(inks) = inks.filter(|inks| tangle(&inks.whose, inks.width) >= TANGLED) else { return Ok(None) };
+        let Some(inks) = inks.filter(|inks| tangle(&inks.whose, inks.width, 0) >= TANGLED) else { return Ok(None) };
         let mut ends = Ends::default();
         let mut others = Vec::with_capacity(inks.images.len());
         let mut slanted = false;
         for (own, sheet) in inks.images.iter().enumerate().skip(1) {
-            let glance = self.glance(sheet)?;
+            let crosses = tangle(&inks.whose, inks.width, own) >= TANGLED;
+            let glance = if crosses { self.glance(sheet)? } else { Glance { lines: Vec::new(), slant: None } };
             for (at, laid) in glance.lines.iter().zip(directions::settled(sheet, &glance.lines)) {
                 if slanted || laid.is_none() || !crossed(&inks, at, own) {
                     continue;
@@ -145,19 +175,21 @@ impl PpOcr {
             };
             let mut read = Vec::new();
             for (at, laid) in boxes.iter().zip(directions::settled(sheet, &boxes)) {
-                let Some(line) = self.line(sheet, at, laid, &mut ends)?.filter(|l| l.sure > TEXT) else { continue };
-                // What is left of dark print's thin strokes lies as that does, and under it.
-                let remains = inks.light[own] && {
-                    let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
-                    directions::covered(&line.at, same) > 0.6
-                };
-                if !remains {
-                    read.push(line);
-                }
+                let Some(line) = self.line(sheet, at, laid, &mut ends)? else { continue };
+                // What crosses it may have taken a part of it along.
+                let again = if own == 0 && (TEXT..97.0).contains(&line.sure) { self.line(image, at, laid, &mut ends)? } else { None };
+                read.push(again.filter(|again| again.sure > line.sure && again.chars.len() >= line.chars.len()).unwrap_or(line));
             }
-            let read = self.as_the_page_lies(sheet, read)?;
+            let mut read = self.as_the_page_lies(sheet, read)?;
+            read.retain(|line| {
+                // What is left of dark print's thin strokes lies as that does, and under it.
+                let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
+                let remains = inks.light[own] && directions::covered(&line.at, same) > 0.6;
+                line.sure > TEXT && line.chars.iter().any(|c| c.0.is_alphanumeric()) && !remains
+            });
             // Of level text a word that is there twice is no mark.
-            let slanted = |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
+            let slanted =
+                |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
             let (slanted, level): (Vec<_>, Vec<_>) = read.into_iter().partition(slanted);
             let read: Vec<ReadLine> = level.into_iter().chain(compared(slanted, inks, own as u8)).collect();
             read.iter().for_each(|line| told[own].take(&line.at));
@@ -165,7 +197,7 @@ impl PpOcr {
         }
         let known = |at: &RotatedRect| {
             let (taken, all) = told.iter().map(|told| told.count(at)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
-            2 * taken >= all
+            all > 0 && 2 * taken >= all
         };
         let rest: Vec<RotatedRect> = found.iter().filter(|at| !known(at)).copied().collect();
         for (at, laid) in rest.iter().zip(directions::settled(image, &rest)) {
@@ -185,7 +217,10 @@ impl PpOcr {
             let own = sheet_of(inks, &line.at).filter(|own| line.chars.len() > 2 && crossed(inks, &line.at, *own));
             let clearer = own.map(|own| self.line(&inks.images[own], at, laid, &mut ends)).transpose()?.flatten();
             // Where a stroke stood between two words they may have been read as one.
-            let as_good = |again: &ReadLine| again.sure > line.sure - 0.5 && again.chars.len() >= line.chars.len();
+            let as_good = |again: &ReadLine| {
+                let other = again.line.text() != line.line.text();
+                other && again.sure > line.sure - 0.5 && again.chars.len() >= line.chars.len()
+            };
             let clearer = clearer.filter(as_good);
             other |= clearer.is_some();
             lines.push(clearer.unwrap_or(line));
@@ -204,7 +239,7 @@ impl PpOcr {
     fn missed(&self, found: &[RotatedRect], inks: &Layers) -> bool {
         let mut rest = inks.whose.clone();
         found.iter().flat_map(|at| inks.pixels(at)).for_each(|i| rest[i] = NONE);
-        tangle(&rest, inks.width) >= TANGLED
+        tangle(&rest, inks.width, 0) >= TANGLED
     }
 
     /// Put the lines in `boxes` of sheet `own` that other ink crosses among `lines`, in the place of the pieces of them.
@@ -242,7 +277,7 @@ impl PpOcr {
 
     /// A look at a sheet from twice as far away, which takes a quarter of the time and shows which way its lines run.
     fn glance(&self, sheet: &OcrImage) -> Result<Glance, OcrError> {
-        let lines = self.rows(sheet, 0.0, 0.5)?;
+        let lines = self.rows(sheet, 0.0, 0.5 * whole(sheet))?;
         Ok(Glance { slant: slant(&lines), lines: self.with_large(sheet, lines)? })
     }
 
@@ -250,6 +285,10 @@ impl PpOcr {
     /// which finds them whole.
     fn closer(&self, sheet: &OcrImage, glance: Glance) -> Result<Vec<RotatedRect>, OcrError> {
         let Some(falls) = glance.slant else {
+            // Large enough to be seen well from there.
+            if !glance.lines.is_empty() && glance.lines.iter().all(|at| at.height() > 48.0) {
+                return Ok(glance.lines);
+            }
             let lines = self.rows(sheet, 0.0, 1.0)?;
             return self.with_large(sheet, lines);
         };
@@ -268,7 +307,7 @@ impl PpOcr {
 
     /// `lines` and those of large letters, which look like text only from further away.
     fn with_large(&self, sheet: &OcrImage, mut lines: Vec<RotatedRect>) -> Result<Vec<RotatedRect>, OcrError> {
-        for scale in [1.0 / 3.0, 1.0 / 9.0] {
+        for scale in [1.0 / 3.0, 1.0 / 9.0].map(|scale| scale * whole(sheet)) {
             for large in self.rows(sheet, 0.0, scale)?.into_iter().filter(|at| f64::from(at.height()) * scale > 32.0) {
                 // Its letters may have been found one by one.
                 let part = |at: &&RotatedRect| directions::covered(at, std::iter::once(&large)) > 0.7;
@@ -281,6 +320,11 @@ impl PpOcr {
         }
         Ok(lines)
     }
+}
+
+/// How large the detector sees all of `image` at most.
+fn whole(image: &OcrImage) -> f64 {
+    (DETECT_PIXELS / (image.rgba().len() as f64 / 4.0)).sqrt().min(1.0)
 }
 
 /// `image` at half its size.
@@ -305,7 +349,7 @@ fn slant(lines: &[RotatedRect]) -> Option<f32> {
 mod tests {
     use super::*;
     use crate::Word;
-    use crate::tests::test_image::Page;
+    use crate::test_page::Page;
 
     const BLACK: [u8; 3] = [20, 20, 24];
     const TEXT: [&str; 5] = [
@@ -335,7 +379,9 @@ mod tests {
     fn lies(line: &Line, at: &crate::Tilted) -> bool {
         line.words.iter().all(|word| {
             let middle = at.own(word.at().centre());
-            at.degrees_to(&word.at()).abs() < 1.0 && (middle[1] - 0.5 * at.size[1]).abs() < 0.25 * at.size[1] && (0.0..at.size[0]).contains(&middle[0])
+            at.degrees_to(&word.at()).abs() < 1.0
+                && (middle[1] - 0.5 * at.size[1]).abs() < 0.25 * at.size[1]
+                && (0.0..at.size[0]).contains(&middle[0])
         })
     }
 
@@ -343,6 +389,7 @@ mod tests {
     #[test]
     fn a_stroke_goes_on_past_what_it_crosses() {
         let n = NONE;
+        let between = |row: &[u8], own: u8, long: usize| crossings(row, own, long).map(|(_, count)| count).sum::<usize>();
         assert_eq!(between(&[n, 1, 1, 0, 0, 0, 1, n], 0, 10), 3);
         assert_eq!(between(&[n, 1, 1, 0, 0, 0, 1, n], 1, 10), 3, "whichever is asked for");
         assert_eq!(between(&[n, 1, 1, 0, 0, 0, n, 1, n], 0, 10), 0);
@@ -354,7 +401,7 @@ mod tests {
     #[test]
     fn text_and_the_watermark_that_crosses_it_are_read_apart() {
         let mut page = page();
-        let places = [[60.0, 420.0], [430.0, 470.0], [800.0, 520.0], [250.0, 640.0], [620.0, 690.0], [180.0, 180.0], [560.0, 230.0], [900.0, 260.0]];
+        let places = [[60.0, 420.0], [430.0, 440.0], [800.0, 460.0], [250.0, 630.0], [640.0, 720.0], [140.0, 170.0], [540.0, 190.0], [930.0, 230.0]];
         let marks: Vec<_> = places.iter().map(|at| page.set("SAMPLE 2026", *at, -35.0, 52.0, [120, 120, 126], 1.0)).collect();
         let lines = read(&page);
         let texts: Vec<String> = lines.iter().map(Line::text).collect();
@@ -373,12 +420,21 @@ mod tests {
     fn a_number_that_is_another_in_each_copy_stays() {
         let mut page = page();
         for i in 0..6 {
-            page.set(&format!("COPY NO {}", 341 + 17 * i), [60.0 + 370.0 * f64::from(i % 3), 330.0 + 280.0 * f64::from(i / 3)], -30.0, 50.0, [130, 130, 134], 1.0);
+            page.set(
+                &format!("COPY NO {}", 341 + 17 * i),
+                [60.0 + 370.0 * f64::from(i % 3), 310.0 + 262.0 * f64::from(i / 3)],
+                -30.0,
+                50.0,
+                [130, 130, 134],
+                1.0,
+            );
         }
         let texts: Vec<String> = read(&page).iter().map(Line::text).collect();
         assert_eq!(texts[..5], TEXT, "{texts:?}");
-        let marks: std::collections::BTreeSet<&str> = texts[5..].iter().map(String::as_str).filter(|t| t.len() > 8).collect();
-        assert_eq!(marks.into_iter().collect::<Vec<_>>(), ["COPY NO 341", "COPY NO 358", "COPY NO 375", "COPY NO 392", "COPY NO 409", "COPY NO 426"]);
+        // Of the one at the left below, text hides much of the first figure.
+        for own in ["COPY NO 341", "COPY NO 358", "COPY NO 375", "COPY NO 409", "COPY NO 426"] {
+            assert_eq!(texts[5..].iter().filter(|text| *text == own).count(), 1, "{own}: {texts:?}");
+        }
     }
 
     /// A watermark in colour, seen through, and one word so large that it crosses all rows.

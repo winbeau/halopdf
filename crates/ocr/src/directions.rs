@@ -185,14 +185,17 @@ mod tests {
             assert!(own.is_some() == to.is_some() && own.zip(to).is_none_or(|(a, b)| (a - b).abs() < 0.2), "{slanted:?}");
         }
         assert_eq!(all(&[(90.4, 700.0), (89.8, 600.0), (93.0, 100.0)]), [Some(90.0); 3], "a page on its side");
-        assert!(all(&[(2.0, 900.0), (2.1, 800.0), (0.0, 100.0)]).iter().all(|own| own.is_some_and(|own| (own - 2.05).abs() < 0.1)), "one scanned askew");
+        assert!(
+            all(&[(2.0, 900.0), (2.1, 800.0), (0.0, 100.0)]).iter().all(|own| own.is_some_and(|own| (own - 2.05).abs() < 0.1)),
+            "one scanned askew"
+        );
         assert!(all(&[(15.0, 160.0)])[0].is_some_and(|own| (own - 15.0).abs() < 0.01), "one that is alone keeps its own");
     }
 
     /// The box around two letters fits their outline. Their rows say how they lie.
     #[test]
     fn a_few_letters_lie_as_their_strokes_do() {
-        let mut page = crate::tests::test_image::Page::new(900, 700);
+        let mut page = crate::test_page::Page::new(900, 700);
         let at = page.set("EFH", [300.0, 450.0], -30.0, 200.0, [20, 20, 20], 1.0);
         let [x, y] = at.centre().map(|v| v as f32);
         for off in [-2.5f32, 0.0, 1.75] {

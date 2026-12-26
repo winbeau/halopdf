@@ -121,7 +121,9 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
             }
         }
     }
-    if std::env::var_os("HALO_LAYERS").is_some() { eprintln!("DEV faint {faint} core {} depth {depth} hues {hues:?} inks {inks:?} index {index:?}", core.len()); }
+    if std::env::var_os("HALO_LAYERS").is_some() {
+        eprintln!("DEV faint {faint} core {} depth {depth} hues {hues:?} inks {inks:?} index {index:?}", core.len());
+    }
     if inks.len() < 2 {
         return None;
     }
@@ -132,13 +134,17 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
     thin_strokes(&mut whose, &much, &inks, w);
     edges(&mut whose, &much, &inks, w);
     let touching = touching(&whose, &core, w, inks.len());
-    if std::env::var_os("HALO_LAYERS").is_some() { eprintln!("DEV touching {touching:?} tangled {}", tangled(&whose, &core, &pieces, inks.len())); }
+    if std::env::var_os("HALO_LAYERS").is_some() {
+        eprintln!("DEV touching {touching:?} tangled {}", tangled(&whose, &core, &pieces, inks.len()));
+    }
     if !tangled(&whose, &core, &pieces, inks.len()) {
         return None;
     }
     // The darkest first; each goes on the first sheet that has nothing it touches.
     let mut order: Vec<usize> = (0..inks.len()).collect();
-    order.sort_by(|a, b| (inks[*a].light, inks[*a].family != 0).cmp(&(inks[*b].light, inks[*b].family != 0)).then(inks[*b].level.total_cmp(&inks[*a].level)));
+    order.sort_by(|a, b| {
+        (inks[*a].light, inks[*a].family != 0).cmp(&(inks[*b].light, inks[*b].family != 0)).then(inks[*b].level.total_cmp(&inks[*a].level))
+    });
     let mut sheets: Vec<Vec<usize>> = Vec::new();
     for own in order {
         let free = |sheet: &&mut Vec<usize>| sheet.iter().all(|other| touching[own][*other] < TOUCHES && inks[own].light == inks[*other].light);
@@ -147,7 +153,13 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
             None => sheets.push(vec![own]),
         }
     }
-    if sheets.len() < 2 {
+    let sheet_of = |ink: u8| sheets.iter().position(|sheet| sheet.contains(&(ink as usize))).map_or(NONE, |at| at as u8);
+    let sheet_of: Vec<u8> = (0..=u8::MAX).map(sheet_of).collect();
+    let solid = solid(&whose.iter().map(|v| sheet_of[*v as usize]).collect::<Vec<_>>(), w, sheets.len());
+    // What text is printed on, a panel or a picture, is no print that crosses it.
+    let kept: Vec<Vec<usize>> = sheets.into_iter().zip(solid).filter(|(_, solid)| !solid).map(|(sheet, _)| sheet).collect();
+    let sheets = kept;
+    if sheets.len() < 2 || inks[sheets[0][0]].light {
         return None;
     }
     let images = sheets.iter().map(|sheet| alone(&much, &whose, &inks, sheet, image)).collect::<Option<Vec<_>>>()?;
@@ -177,10 +189,13 @@ fn against_paper(image: &OcrImage) -> Vec<Dark> {
         }
         for (c, counts) in counts.iter().enumerate() {
             let mut above = 0;
-            colour[c] = (0..256).rev().find(|v| {
-                above += counts[*v];
-                above * 10 > all
-            }).unwrap_or(255) as u8;
+            colour[c] = (0..256)
+                .rev()
+                .find(|v| {
+                    above += counts[*v];
+                    above * 10 > all
+                })
+                .unwrap_or(255) as u8;
         }
     }
     // Large print fills whole squares: what is dark among lighter ones isn't paper.
@@ -516,7 +531,13 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
         .map(|i| match (whose[i], firm(i)) {
             (NONE, _) => NONE,
             (own, Some(ink)) if !ink.light || dark[i] == NONE => own,
-            (own, None) if dark[i] == NONE => if any[i] == NONE { own } else { any[i] },
+            (own, None) if dark[i] == NONE => {
+                if any[i] == NONE {
+                    own
+                } else {
+                    any[i]
+                }
+            }
             _ => dark[i],
         })
         .collect();
@@ -527,6 +548,32 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
 fn darkest(some: impl Iterator<Item = u8>, inks: &[Ink]) -> u8 {
     let level = |v: u8| inks.get(v as usize).map_or(-1.0, |ink| ink.level);
     some.fold(NONE, |best, v| if v != NONE && level(v) > level(best) { v } else { best })
+}
+
+/// Whether each of `sheets` is mostly areas and not strokes: as wide as many letters, and higher than a stroke is thick.
+fn solid(sheet: &[u8], w: usize, sheets: usize) -> Vec<bool> {
+    let least = w.min(sheet.len() / w);
+    let (wide, high) = (least / 7, least / 45);
+    // How far up the same ink goes from each place of the row before.
+    let mut up = vec![0usize; w];
+    let (mut all, mut areas) = (vec![0usize; sheets], vec![0usize; sheets]);
+    let mut above: Vec<u8> = vec![NONE; w];
+    for row in sheet.chunks_exact(w) {
+        for ((up, above), own) in up.iter_mut().zip(&above).zip(row) {
+            *up = if own == above { *up + 1 } else { 1 };
+        }
+        let mut from = 0;
+        for run in row.chunk_by(|a, b| a == b) {
+            let own = run[0] as usize;
+            if own < sheets {
+                all[own] += run.len();
+                areas[own] += if run.len() > wide { up[from..from + run.len()].iter().filter(|up| **up > high).count() } else { 0 };
+            }
+            from += run.len();
+        }
+        above.copy_from_slice(row);
+    }
+    all.iter().zip(&areas).map(|(all, areas)| 5 * areas > 2 * all).collect()
 }
 
 /// In how many places the middle of one ink's print is beside another's.
@@ -568,7 +615,8 @@ fn alone(much: &[(u8, u8)], whose: &[u8], inks: &[Ink], sheet: &[usize], image: 
     let strength: Vec<f32> = (0..=255).map(|v| if sheet.contains(&v) { 220.0 / inks[v].level.max(1.0) } else { 0.0 }).collect();
     let hides = |v: usize| !sheet.contains(&v) && inks.get(v).is_some_and(|ink| sheet.first().is_some_and(|own| ink.hides(&inks[*own])));
     let hides: Vec<bool> = (0..=255).map(hides).collect();
-    let mut print: Vec<u8> = much.iter().zip(whose).map(|((_, much), whose)| (f32::from(*much) * strength[*whose as usize]).min(255.0) as u8).collect();
+    let mut print: Vec<u8> =
+        much.iter().zip(whose).map(|((_, much), whose)| (f32::from(*much) * strength[*whose as usize]).min(255.0) as u8).collect();
     let hidden: Vec<bool> = whose.iter().map(|v| hides[*v as usize]).collect();
     fill(&mut print, &hidden, w);
     let rgba = print.iter().flat_map(|v| [255 - v, 255 - v, 255 - v, 255]).collect();
