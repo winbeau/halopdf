@@ -35,10 +35,14 @@ struct Row {
     ink: Ink,
     /// How much thicker than its face it is printed (ems, on each side of a stroke).
     spread: f64,
+    /// How far its letters are bent out of the shape of any typeface.
+    bent: f64,
+    /// Its ink is worn off in places, and dark in others.
+    worn: bool,
 }
 
 const fn row(text: &'static str, at: [f64; 2], falls: f64) -> Row {
-    Row { text, at, falls, em: 34.0, colour: BLACK, ink: Ink::Hides(1.0), spread: 0.01 }
+    Row { text, at, falls, em: 34.0, colour: BLACK, ink: Ink::Hides(1.0), spread: 0.01, bent: 0.0, worn: false }
 }
 
 /// A pale mark that says "internal use only" all over the page, and lines of text over it.
@@ -79,7 +83,11 @@ fn cover(row: &Row) -> Vec<f32> {
     let (sin, cos) = row.falls.to_radians().sin_cos();
     let mut pen = 0.0;
     for c in row.text.chars() {
-        let g = glyph(c);
+        let mut g = glyph(c);
+        for [x, y] in g.contours.iter_mut().flatten() {
+            *x += row.bent * (6.0 * *y).sin();
+            *y *= 1.0 + 0.5 * row.bent;
+        }
         let at = [row.at[0] + pen * cos, row.at[1] + pen * sin];
         pen += g.width * row.em;
         let s = stamp(&turned(thickened(&g, [row.spread; 2]), row.falls), Em { across: row.em, down: row.em }, at, [0.9; 2]);
@@ -90,7 +98,12 @@ fn cover(row: &Row) -> Vec<f32> {
             }
         }
     }
-    cover.iter().map(|v| v.min(1.0)).collect()
+    let left = |i: usize| {
+        let mut state = ((i % SIZE.0 / 4) as u64 * 0x9e37_79b9 + (i / SIZE.0 / 4) as u64 * 0x85eb_ca87 + 1).wrapping_mul(0x2545_f491_4f6c_dd1d);
+        state ^= state >> 29;
+        if row.worn { 0.25 + 0.75 * (state % 1000) as f32 / 1000.0 } else { 1.0 }
+    };
+    cover.iter().enumerate().map(|(i, v)| v.min(1.0) * left(i)).collect()
 }
 
 /// The page with `rows` on it, one over the other, on paper whose pixels are off by up to `grain`.
@@ -642,4 +655,101 @@ fn dark_rims_of_coloured_letters_go_with_them() {
     let dark = gone.iter().filter(|i| (0..3).any(|c| wanted[*i * 4 + c].abs_diff(after[*i * 4 + c]) > 24)).count();
     println!("dark rims: {dark} of {} pixels left", gone.len());
     assert!(dark * 100 < gone.len(), "{dark} of {} pixels show the old letter", gone.len());
+}
+
+/// Which pixels are within `by` of one that any of `covers` has ink on.
+fn near(covers: &[&[f32]], by: usize) -> Vec<bool> {
+    let mut out = vec![false; SIZE.0 * SIZE.1];
+    for i in (0..out.len()).filter(|i| covers.iter().any(|cover| cover[*i] > 0.01)) {
+        let (x, y) = (i % SIZE.0, i / SIZE.0);
+        for y in y.saturating_sub(by)..(y + by + 1).min(SIZE.1) {
+            out[y * SIZE.0 + x.saturating_sub(by)..y * SIZE.0 + (x + by + 1).min(SIZE.0)].fill(true);
+        }
+    }
+    out
+}
+
+/// A worn mark is as dark as text in places. A letter is copied from under one to where another is: the mark that was seen beside both
+/// letters stays as it was, to the bit, and none of it comes along.
+#[test]
+fn a_worn_mark_stays_where_it_is_when_a_letter_under_it_is_copied() {
+    let mark = |at| Row { em: 44.0, colour: [0.2, 0.19, 0.21], spread: 0.0, worn: true, ..row("仅供内部使用", at, -35.0) };
+    let title = Row { em: 110.0, spread: 0.02, bent: 0.05, ..row("公告通知", [150.0, 430.0], 0.0) };
+    let rows = [mark([120.0, 480.0]), mark([560.0, 760.0]), mark([640.0, 300.0]), title];
+    let (mut s, id) = opened(&rows, 0.0, 0.0);
+    let before = shown(&s, id);
+    retype(&mut s, id, &title, "通", "公");
+    let after = shown(&s, id);
+    let new = Row { text: "公告公知", ..title };
+    let wanted = printed(&[rows[0], rows[1], rows[2], new], 0.0);
+    keep("a worn mark", &[&before, &after, &wanted]);
+    let ink = near(&[&cover(&title), &cover(&new)], 7);
+    let other = (0..ink.len()).filter(|i| !ink[*i] && before[i * 4..i * 4 + 3] != after[i * 4..i * 4 + 3]).count();
+    // Where the new letter has no ink, nothing of the mark that crosses the one it was copied from may be.
+    let is = near(&[&cover(&new)], 3);
+    let along = (0..ink.len()).filter(|i| ink[*i] && !is[*i] && (0..3).any(|c| wanted[i * 4 + c].saturating_sub(after[i * 4 + c]) > 40)).count();
+    let error = apart(&after, &wanted) / apart(&before, &wanted);
+    println!("a worn mark: error {error:.3}, {other} pixels of the mark changed, {along} came along");
+    assert_eq!((other, along < 12), (0, true), "{other} pixels of the mark changed, {along} came along");
+    assert!(error < 0.3, "{error} off");
+}
+
+/// Black text over a red seal is changed: red that was seen stays as it was, and goes on where a stroke was. Then a letter of the seal
+/// is changed, and the black over it stays on top.
+#[test]
+fn a_seal_and_the_text_over_it_are_changed_one_without_the_other() {
+    let seal = Row { em: 64.0, colour: [0.8, 0.14, 0.16], spread: 0.03, bent: 0.04, ..row("组织委员会", [300.0, 430.0], 0.0) };
+    let text = Row { em: 46.0, spread: 0.02, bent: 0.04, ..row("二零二六年七月八日", [220.0, 392.0], 0.0) };
+    let rows = [seal, text];
+    for (name, index, old, new) in [("over a seal", 1, "年", "月"), ("a seal under text", 0, "委", "会")] {
+        let (mut s, id) = opened(&rows, 0.0, 0.0);
+        let before = shown(&s, id);
+        retype(&mut s, id, &rows[index], old, new);
+        let after = shown(&s, id);
+        let mut other = rows;
+        other[index].text = String::leak(rows[index].text.replacen(old, new, 1));
+        let wanted = printed(&other, 0.0);
+        keep(name, &[&before, &after, &wanted]);
+        let ink = near(&[&cover(&rows[index]), &cover(&other[index])], 7);
+        let beside = (0..ink.len()).filter(|i| !ink[*i] && before[i * 4..i * 4 + 3] != after[i * 4..i * 4 + 3]).count();
+        let black = cover(&text);
+        let pale = (0..ink.len()).filter(|i| index == 0 && black[*i] > 0.95 && after[*i * 4].abs_diff(before[*i * 4]) > 24).count();
+        let error = apart(&after, &wanted) / apart(&before, &wanted);
+        println!("{name}: error {error:.3}, {beside} pixels beside it changed, {pale} of the black over it");
+        assert_eq!((beside, pale), (0, 0), "{name}: {beside} pixels beside it changed, {pale} of the black over it");
+        assert!(error < 0.35, "{name}: {error} off");
+    }
+}
+
+/// A mark the edge of the page cuts has the characters it shows where a whole one has them.
+#[test]
+fn a_part_of_a_mark_has_its_characters_where_a_whole_one_does() {
+    let whole: super::Places = "只供内部使用".chars().zip(0..).map(|(c, k)| (c, [f64::from(k), f64::from(k) + 0.9])).collect();
+    let text = |s: &str| s.chars().collect::<Vec<_>>();
+    assert_eq!(super::places_in(&whole, &text("只供内部使用")).unwrap(), whole);
+    let part = super::places_in(&whole, &text("内部使用")).unwrap();
+    assert_eq!(part.iter().map(|(c, _)| *c).collect::<String>(), "内部使用");
+    assert!(part.iter().zip(0..).all(|((_, [from, to]), k)| (from - f64::from(k)).abs() < 1e-9 && (to - f64::from(k) - 0.9).abs() < 1e-9));
+    assert!(super::places_in(&whole, &text("年月")).is_none());
+}
+
+/// Two slanted strokes that reach over each other's columns are each one letter's, with their soft edges.
+#[test]
+fn letters_that_reach_over_each_other_are_cut_apart_whole() {
+    let mut ink = super::Field::new(40, 20);
+    for (from, y) in [(4i64, 0i64), (14, 0)].into_iter().flat_map(|(from, _)| (2..18).map(move |y| (from, y))) {
+        // Falling back to the left on the way down, by as much as they are apart.
+        for (x, v) in [(0, 0.2), (1, 1.0), (2, 1.0), (3, 0.2)] {
+            ink.add(from + 12 - y * 3 / 4 + x, y, v);
+        }
+    }
+    let words = [super::Word { chars: vec!['1', '7'], left: 0.0, right: 40.0, joined: false }];
+    let line = super::Line { ink: &ink, words: &words, top: 2.0, bottom: 18.0 };
+    let by_column = |_: usize, x: i64| Some(usize::from(x >= 16));
+    let whose = super::undivided(&line, &by_column);
+    for (k, from) in [(0, 4i64), (1, 14)] {
+        for (x, y) in (2..18).flat_map(|y| (0..4).map(move |x| (from + 12 - y * 3 / 4 + x, y))) {
+            assert_eq!(whose[(y * 40 + x) as usize].map(|whose| whose.at), Some(k), "{x} {y}");
+        }
+    }
 }

@@ -166,31 +166,50 @@ impl ScanText {
             found.dedup();
             found
         };
+        // Where rows cross, one that runs another way or is in another ink has nothing to lend.
+        let sight = on.sight.filter(|_| self.frame.is_some() || !self.mixes.is_empty());
+        let row_of = |block: usize| {
+            let (sight, k) = sight.and_then(|sight| Some((sight, sight.rows.iter().position(|row| row.block == block)?)))?;
+            Some((sight.rows[k].at, sight.row_inks().get(k).copied().flatten()))
+        };
+        let own = row_of(block);
+        let of_its_kind = |other: usize| {
+            let (Some((at, ink)), Some((there, other))) = (own, row_of(other)) else { return true };
+            let same_way = if super::kinds::slanted(&at) { super::kinds::alike(&at, &there) } else { !super::kinds::slanted(&there) };
+            same_way && ink.zip(other).is_none_or(|(a, b)| !super::layers::another(a.taken, b.taken))
+        };
         // Those with the most letters the phrase lacks first; among these, the nearest.
         let mut lenders: Vec<(usize, usize, usize)> = blocks
             .iter()
             .enumerate()
             .filter(|(i, b)| *i != block && b.invisible && b.size > 0.6 * size && b.size < 1.7 * size)
+            .filter(|(i, _)| of_its_kind(*i))
             .filter(|(_, b)| row(&b.editor_text, true).into_iter().filter(|c| telling(*c)).count() >= COMMON)
             .map(|(i, b)| (row(&b.editor_text, false).len(), i, b.editor_text.chars().count()))
             .filter(|(new, _, _)| *new > 0)
             .collect();
         lenders.sort_by_key(|(new, i, _)| (std::cmp::Reverse(*new), i.abs_diff(block)));
-        let mut out = self.clone();
         let mut chars = 0;
-        for (_, lender, long) in lenders.into_iter().take(LINES) {
+        let few = lenders.into_iter().take(LINES).take_while(|(.., long)| {
             chars += long;
-            if chars > CHARS {
-                break;
-            }
-            // Among marks and slanted lines, which are many, only the letters' own likeness is asked for.
-            let known =
-                self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || !self.mixes.is_empty());
-            let Ok(other) = ScanText::read_as(on, lender, known) else { continue };
-            // Letters are lent as they are, never resized.
-            if (other.scale / self.scale - 1.0).abs() > 1e-3 {
-                continue;
-            }
+            chars <= CHARS
+        });
+        let few: Vec<usize> = few.map(|(_, lender, _)| lender).collect();
+        // Among marks and slanted lines, which are many, only the letters' own likeness is asked for.
+        let known = self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || !self.mixes.is_empty());
+        // Side by side, each on its share of the threads.
+        let each = (super::crew::threads() / few.len().max(1)).max(1);
+        let on = &On { copies: false, ..*on };
+        let read =
+            |lender: usize| crate::guard(|| super::crew::with_threads(each, || ScanText::read_as(on, lender, known.clone()).ok())).ok().flatten();
+        let read = &read;
+        let others: Vec<ScanText> = std::thread::scope(|scope| {
+            let all: Vec<_> = few.iter().map(|lender| scope.spawn(move || read(*lender))).collect();
+            all.into_iter().filter_map(|one| one.join().ok().flatten()).collect()
+        });
+        let mut out = self.clone();
+        // Letters are lent as they are, never resized.
+        for other in others.iter().filter(|other| (other.scale / self.scale - 1.0).abs() <= 1e-3) {
             for row in out.rows.iter_mut().filter(|r| r.foreign()) {
                 other.rows.iter().for_each(|o| row.borrow(o));
             }

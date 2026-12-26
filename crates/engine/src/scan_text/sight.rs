@@ -43,6 +43,8 @@ pub(crate) struct Sight {
     /// The paper of each cell, and how many there are in a row; and what ink takes from it at each pixel, by strength.
     paper: OnceLock<Vec<[f32; 3]>>,
     ink: OnceLock<Vec<u8>>,
+    /// What each of its rows is printed in ([`super::kinds::inks`]).
+    row_inks: OnceLock<Vec<Option<super::kinds::Ink>>>,
     /// The typefaces its lines were found to be set in.
     faces: Mutex<Vec<Arc<Face>>>,
     /// How its phrases are printed, as far as they were read. A change of one leaves the others' as they are.
@@ -74,7 +76,8 @@ impl Sight {
 
     pub(super) fn with(scale: f64, picture: Arc<Scan>, rows: Vec<SeenRow>, faces: Vec<Arc<Face>>) -> Sight {
         let (paper, ink, faces) = (OnceLock::new(), OnceLock::new(), Mutex::new(faces));
-        Sight { scale, picture, rows, origins: Vec::new(), first: OnceLock::new(), paper, ink, faces, prints: Prints::default() }
+        let (first, row_inks) = (OnceLock::new(), OnceLock::new());
+        Sight { scale, picture, rows, origins: Vec::new(), first, paper, ink, row_inks, faces, prints: Prints::default() }
     }
 
     /// The page after something on it changed that leaves its paper as it was and how its phrases are printed.
@@ -141,7 +144,7 @@ impl Sight {
                 continue;
             }
             let around = self.like(Arc::new(picture.clone()), self.rows.clone());
-            let set = super::ScanText::again(&super::On { cos, info, page, sight: Some(&around) }, other)?;
+            let set = super::ScanText::again(&super::On { cos, info, page, sight: Some(&around), copies: true }, other)?;
             let (corner, size) = super::on_grid(&set.patch, info, self.scale)?;
             let changed = around.patched(corner, size, &set.patch.rgb);
             for i in stale.pixels(&own, w) {
@@ -266,6 +269,11 @@ impl Sight {
             });
             out
         })
+    }
+
+    /// What the ink of each row takes from the paper, where that is seen by itself.
+    pub(super) fn row_inks(&self) -> &[Option<super::kinds::Ink>] {
+        self.row_inks.get_or_init(|| super::kinds::inks(self))
     }
 
     /// How strong the ink is at a point of the picture, between its four nearest pixels.
