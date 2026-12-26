@@ -178,7 +178,7 @@ impl Level {
     /// upright on it, and larger than that.
     pub(crate) fn told(&self, mut layout: TextEditLayout) -> TextEditLayout {
         layout.over_drawing &= self.turn.is_square();
-        layout.over_text = layout.over_text && self.comes_over_text(&layout);
+        layout.over_text = self.comes_over_text(&layout);
         layout.over_above &= layout.over_text;
         layout
     }

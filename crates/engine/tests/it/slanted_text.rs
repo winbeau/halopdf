@@ -157,6 +157,25 @@ fn a_draft_of_slanted_text_looks_as_it_will_once_it_is_applied() {
     }
 }
 
+/// Slanted text is measured along itself, also words recognized on a scan: a letter more makes it longer, and no higher.
+#[test]
+fn slanted_text_is_measured_along_itself() {
+    for (angle, shown) in ANGLES.iter().flat_map(|angle| [(*angle, "0 Tr"), (*angle, "3 Tr")]) {
+        let (sin, cos) = f64::to_radians(angle).sin_cos();
+        let content = format!("BT {shown} /F1 12 Tf {cos:.6} {sin:.6} {:.6} {cos:.6} 300 300 Tm (Along the slant) Tj ET", -sin);
+        let (s, id) = open(holding(&content, 0));
+        let (doc, (block, own)) = (s.get(id).unwrap(), with(&s, id, "slant"));
+        assert_eq!(own.invisible, shown == "3 Tr");
+        for (text, longer) in [("Along the slant", false), ("Along the slants", true)] {
+            let [left, bottom, right, top] = doc.text_edit_layout(0, block, text, &BlockStyle::default()).unwrap().draft_rect.unwrap();
+            let [long, high] = own.frame.size;
+            assert!((top - bottom - high).abs() < 0.3 * high, "{angle}, {shown}, {text}: {} high for {high}", top - bottom);
+            let more = right - left - long;
+            assert!(if longer { (1.0..12.0).contains(&more) } else { more.abs() < 0.1 }, "{angle}, {shown}, {text}: {more} longer");
+        }
+    }
+}
+
 /// It is told of a draft that it runs over other text where it does, not where only the upright boxes round the two meet, nor of
 /// text that lies over other text anyway, as a watermark does.
 #[test]
@@ -180,5 +199,7 @@ fn a_slanted_draft_over_other_text_says_so() {
         assert!(says_so(100.0, 5.0, longer), "{angle}");
         assert!(!says_so(100.0, 60.0, longer), "{angle}: it goes on beside the other");
         assert!(!says_so(30.0, 0.0, longer), "{angle}: it lies over it already");
+        // The upright boxes round the two met before.
+        assert!(says_so(86.0, 5.0, longer), "{angle}: right behind it");
     }
 }
