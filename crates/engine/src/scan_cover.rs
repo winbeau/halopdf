@@ -22,11 +22,13 @@ pub fn hides_only_itself(info: &PageInfo, own: &TextBlock, lines: &[TextLine]) -
     let words: Vec<&TextLine> = own.lines.iter().filter_map(|i| lines.get(*i)).collect();
     let hidden: Vec<Tilted> = words.iter().map(|line| Tilted::level_up(line.rect)).collect();
     let row = hidden.iter().map(|hidden| hidden.size[1]).fold(f64::INFINITY, f64::min);
-    // Some files have a word there twice.
-    let same = |line: &TextLine, word: &TextLine| {
-        line.text.trim() == word.text.trim() && line.rect.iter().zip(word.rect).all(|(a, b)| (a - b).abs() < 0.2 * row)
+    // Some files have a word there twice: in the line, and once more by itself.
+    let copied = |line: &TextLine, of: &TextLine| {
+        let ([left, bottom, right, top], room) = (of.rect, 0.2 * row);
+        let within = line.rect[0] > left - room && line.rect[1] > bottom - room && line.rect[2] < right + room && line.rect[3] < top + room;
+        within && of.text.contains(line.text.trim())
     };
-    let other = |line: &TextLine| !line.text.trim().is_empty() && !words.iter().any(|word| same(line, word));
+    let other = |line: &TextLine| !line.text.trim().is_empty() && !words.iter().any(|word| copied(line, word));
     let others = lines.iter().enumerate().filter(|(i, line)| !own.lines.contains(i) && other(line));
     let ink = |line: &TextLine| {
         let at = line.tilted();
