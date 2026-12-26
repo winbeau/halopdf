@@ -3,11 +3,13 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use halopdf_geom::Tilted;
+
 use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, rewritten_contents, show_side_effects, splice, text_lines, word_lines};
 use super::regions::{self, Anchor, group_blocks};
 use super::scan_patches::{self, Patch};
-use super::{Document, EditError, Object, Op, TextLine, coincident_ops, reopen_text_object};
+use super::{Document, EditError, Matrix, Object, Op, TextLine, coincident_ops, reopen_text_object};
 use crate::Dict;
 
 /// One word of an OCR layer.
@@ -16,6 +18,8 @@ pub struct OcrWord {
     pub text: String,
     /// Its box in user space.
     pub rect: [f64; 4],
+    /// Its own box in user space, which lies as it reads; `rect` is upright around it.
+    pub at: Tilted,
     /// The way it reads, as a unit vector in user space.
     pub direction: [f64; 2],
     /// The paragraph's text has no space between the word before it in its row and this one.
@@ -27,7 +31,53 @@ pub struct OcrWord {
 pub fn scanned_anchor(doc: &Document, page: usize, block: usize, slope: f64) -> Result<Option<Anchor>, EditError> {
     let lines = text_lines(doc, page)?;
     let blocks = group_blocks(&lines);
-    Ok(blocks.get(block).filter(|b| b.invisible).and_then(|block| regions::scanned_anchor(&lines, block, slope)))
+    let Some(block) = blocks.get(block).filter(|b| b.invisible) else { return Ok(None) };
+    let own = block.lines.first().and_then(|i| lines.get(*i));
+    let Some(own) = own.filter(|own| !own.upright()) else { return Ok(regions::scanned_anchor(&lines, block, slope)) };
+    // Rows that run another way are looked at with the page turned so that they are level. What doesn't run as they do
+    // stays as it is, and so isn't.
+    let way = own.direction();
+    let turned: Vec<TextLine> = lines.iter().map(|line| line.turned_level(way)).collect();
+    Ok(regions::scanned_anchor(&turned, block, 0.0))
+}
+
+/// How far apart the directions of rows of one text may be (the sine of the angle).
+const SAME_WAY: f64 = 0.035;
+
+impl TextLine {
+    /// The line on a page turned so that text running `way` is level, when it does; else as it is.
+    fn turned_level(&self, way: (f64, f64)) -> TextLine {
+        let own = self.direction();
+        let mut line = self.clone();
+        if own.0 * way.0 + own.1 * way.1 < 0.0 || (own.1 * way.0 - own.0 * way.1).abs() > SAME_WAY {
+            if line.upright() {
+                // Level text isn't beside it in any column.
+                line.origin.tm = Matrix(line.origin.tm).then(&Matrix([0.0, 1.0, -1.0, 0.0, 0.0, 0.0])).0;
+            }
+            return line;
+        }
+        let turned = |at: Tilted| {
+            let to = |[x, y]: [f64; 2]| [x * way.0 + y * way.1, y * way.0 - x * way.1];
+            let middle = to(at.centre());
+            [middle[0] - 0.5 * at.size[0], middle[1] - 0.5 * at.size[1], middle[0] + 0.5 * at.size[0], middle[1] + 0.5 * at.size[1]]
+        };
+        line.ink = self.ink.iter().map(|ink| turned(self.boxed(*ink))).collect();
+        line.rect = turned(self.tilted());
+        line.origin.tm = Matrix(self.origin.tm).then(&Matrix(self.origin.ctm)).then(&Matrix([own.0, -own.1, own.1, own.0, 0.0, 0.0])).0;
+        line.origin.ctm = Matrix::IDENTITY.0;
+        line
+    }
+
+    /// The box of a word of the line, which lies as the line does, inside `around`, the upright box around it.
+    fn boxed(&self, around: [f64; 4]) -> Tilted {
+        let line = self.tilted();
+        let [x, y] = line.along.map(f64::abs);
+        let (wide, high) = (around[2] - around[0], around[3] - around[1]);
+        // As high as the line; how long it is shows best on the side it runs along most.
+        let long = if x >= y { (wide - line.size[1] * y) / x } else { (high - line.size[1] * x) / y };
+        let middle = line.own([0.5 * (around[0] + around[2]), 0.5 * (around[1] + around[3])]);
+        line.part([middle[0] - 0.5 * long, middle[1] - 0.5 * line.size[1], middle[0] + 0.5 * long, middle[1] + 0.5 * line.size[1]])
+    }
 }
 
 /// The words of paragraph `block` of `page`, by row. `None` when the paragraph isn't invisible
@@ -47,8 +97,9 @@ pub fn ocr_words(doc: &Document, page: usize, block: usize) -> Result<Option<Vec
             }
             found.extend(split(line));
         }
+        let way = found.first().map_or([1.0, 0.0], |w: &OcrWord| w.at.along);
         found.sort_by(|a, b| {
-            let along = |w: &OcrWord| w.rect[0] * w.direction[0] + w.rect[1] * w.direction[1];
+            let along = |w: &OcrWord| w.at.origin[0] * way[0] + w.at.origin[1] * way[1];
             along(a).total_cmp(&along(b))
         });
         rows.push(found);
@@ -82,10 +133,20 @@ fn split(line: &TextLine) -> Vec<OcrWord> {
             start = at + text.len();
             let before = line.text.get(..at).map_or(0, |t| t.chars().count()) as f64 / total.max(1) as f64;
             let after = line.text.get(..start).map_or(total, |t| t.chars().count()) as f64 / total.max(1) as f64;
-            let [x0, y0, x1, y1] = line.rect;
-            let shared = [x0 + before * (x1 - x0), y0, x0 + after * (x1 - x0), y1];
-            let rect = own.and_then(|own| own.get(i)).copied().unwrap_or(shared);
-            OcrWord { text: (*text).to_owned(), rect, direction: [x, y], joined: false }
+            let own = own.and_then(|own| own.get(i)).copied();
+            let (rect, at) = if line.upright() {
+                let [x0, y0, x1, y1] = line.rect;
+                let rect = own.unwrap_or([x0 + before * (x1 - x0), y0, x0 + after * (x1 - x0), y1]);
+                (rect, Tilted::level_up(rect))
+            } else {
+                let whole = line.tilted();
+                let at = own.map_or_else(
+                    || whole.part([before * whole.size[0], 0.0, after * whole.size[0], whole.size[1]]),
+                    |around| line.boxed(around),
+                );
+                (at.bounds(), at)
+            };
+            OcrWord { text: (*text).to_owned(), rect, at, direction: [x, y], joined: false }
         })
         .collect()
 }
@@ -148,16 +209,24 @@ pub fn replace_ocr_block(doc: &mut Document, page: usize, block: usize, content:
 /// to select on its own.
 pub(crate) const PATCH_TAG: &str = "ScanText";
 
-/// Lay a picture (`rgb`, `width` × `height`) over `page`, its unit square mapped by `matrix`. It takes the
-/// place of what earlier changes laid there ([`scan_patches`]).
-pub fn lay_scan_patch(doc: &mut Document, page: usize, (width, height): (u32, u32), rgb: &[u8], matrix: [f64; 6]) -> Result<(), EditError> {
-    if rgb.is_empty() || rgb.len() as u64 != u64::from(width) * u64::from(height) * 3 || !matrix.iter().all(|v| v.is_finite()) {
+/// Lay a picture (`pixels`, `width` × `height`) over `page`, its unit square mapped by `matrix`. It takes the
+/// place of what earlier changes laid there ([`scan_patches`]). Its pixels are RGB; or RGBA, and then the page shows where the
+/// alpha is 0 ([`scan_patches::patch_parts`]).
+pub fn lay_scan_patch(doc: &mut Document, page: usize, (width, height): (u32, u32), pixels: &[u8], matrix: [f64; 6]) -> Result<(), EditError> {
+    let (count, len) = (u64::from(width) * u64::from(height), pixels.len() as u64);
+    if len == 0 || (len != count * 3 && len != count * 4) || !matrix.iter().all(|v| v.is_finite()) {
         return Err(EditError::Invalid("the picture of the changed text is damaged".into()));
     }
     let p = page_dict(doc, page)?;
     crate::place::check_on_top(doc, &p)?;
     let (width, height) = (width as usize, height as usize);
-    let patch = Patch { width, height, rgb: rgb.to_vec(), matrix, space: scan_colours(doc, page, matrix), parts: vec![[0, 0, width, height]] };
+    let parts = scan_patches::patch_parts((width, height), pixels);
+    if parts.is_empty() {
+        return Ok(());
+    }
+    let rgb = if len == count * 4 { pixels.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect() } else { pixels.to_vec() };
+    let mut patch = Patch { width, height, rgb, matrix, space: scan_colours(doc, page, matrix), parts };
+    patch.plain_where_hidden();
     let patch = scan_patches::take_earlier(doc, page, patch)?;
     let p = page_dict(doc, page)?;
     let mut image = Dict::new();
