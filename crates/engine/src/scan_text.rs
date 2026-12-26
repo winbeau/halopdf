@@ -299,11 +299,20 @@ struct KeptPage {
 }
 
 /// A phrase's paragraph, the state of the document it was read in, and what that gave.
-type Kept = ([usize; 2], u64, Result<Arc<ScanText>, Unread>);
+type Kept = ([usize; 2], u64, Result<Arc<ScanText>, Refused>);
 
-/// Why the reading of paragraph `block` of `page` that is among `kept` gave nothing.
+/// Why a phrase wasn't read, and whether it is a plain level one that nothing crosses: such text can be written over a cover
+/// instead, which would spoil any other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Refused {
+    why: Unread,
+    plain: bool,
+}
+
+/// Why paragraph `block` of `page`, which was read lately, can't be changed at all. `None` when it can be, on the scan or over a
+/// cover.
 pub(crate) fn refusal(shelf: &Shelf, generation: u64, page: usize, block: usize) -> Option<Unread> {
-    shelf.phrases.iter().find(|(at, state, _)| *at == [page, block] && *state == generation).and_then(|(.., read)| read.as_ref().err().copied())
+    shelf.phrases.iter().find(|(at, state, _)| *at == [page, block] && *state == generation).and_then(|(.., read)| read.as_ref().err().filter(|no| !no.plain).map(|no| no.why))
 }
 
 /// How many phrases a document keeps.
@@ -325,7 +334,7 @@ pub(crate) fn job(
         if let Some(known) = lock().phrases.iter().find(|(at, state, _)| (*at, *state) == key) {
             return known.2.clone().ok();
         }
-        let keep = |read: &Result<Arc<ScanText>, Unread>| {
+        let keep = |read: &Result<Arc<ScanText>, Refused>| {
             let kept = &mut lock().phrases;
             kept.retain(|(at, state, _)| *state == generation && *at != key.0);
             if kept.len() >= KEPT {
@@ -337,7 +346,8 @@ pub(crate) fn job(
         let sight = crate::guard(|| sight_of(&cache, generation, &cos, &info, page)).ok().flatten();
         layers::stage("sight");
         let on = On { cos: &cos, info: &info, page, sight: sight.as_deref() };
-        let mut read = crate::guard(|| ScanText::read(&on, block)).unwrap_or(Err(Unread::Unclear)).map(Arc::new);
+        let failed = Err(Refused { why: Unread::Unclear, plain: false });
+        let mut read = crate::guard(|| ScanText::read(&on, block)).unwrap_or(failed).map(Arc::new);
         if let Some(alone) = read.clone().ok().filter(|r| r.borrows()) {
             // An edit applied meanwhile looks as it did while it was typed.
             keep(&read);
@@ -428,7 +438,9 @@ impl crate::Document {
         Some(job(self.scan_texts.clone(), self.generation, cos, self.info.pages.get(page)?.clone(), page, block))
     }
 
-    /// Why the last reading of paragraph `block` of `page` ([`Self::scan_text_job`]) gave nothing, once it has.
+    /// Why paragraph `block` of `page` can't be changed at all, once its reading ([`Self::scan_text_job`]) gave nothing: it runs
+    /// along a slant or turned, or other ink crosses it, so that a cover with new letters would spoil the page. `None` when it can
+    /// be: as the scan shows it, or over a cover. Applying a change to such a paragraph is refused for the same reason.
     pub fn scan_text_refusal(&self, page: usize, block: usize) -> Option<Unread> {
         refusal(&self.scan_texts.lock().unwrap_or_else(|e| e.into_inner()), self.generation, page, block)
     }
@@ -595,7 +607,7 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
 
 /// The steepest line that is set as it is, down to across: it still looks level where one letter is put beside
 /// another. A steeper one is made level first.
-pub(crate) const MAX_SLOPE: f64 = 0.015;
+const MAX_SLOPE: f64 = 0.015;
 
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
@@ -710,12 +722,18 @@ fn shot(cos: &halopdf_cos::Document, page: usize, scale: f64, [x0, y0, x1, y1]: 
 
 impl ScanText {
     /// Read the scan under invisible paragraph `block` of `page`, or say why it can't be.
-    fn read(on: &On, block: usize) -> Result<ScanText, Unread> {
+    fn read(on: &On, block: usize) -> Result<ScanText, Refused> {
         Self::read_as(on, block, None)
     }
 
     /// [`Self::read`]; when `face` is given the phrase is thought to be set in it, and no other is looked for.
-    fn read_as(on: &On, block: usize, face: Option<Arc<Face>>) -> Result<ScanText, Unread> {
+    fn read_as(on: &On, block: usize, face: Option<Arc<Face>>) -> Result<ScanText, Refused> {
+        let plain = std::cell::Cell::new(true);
+        Self::make_out(on, block, face, &plain).map_err(|why| Refused { why, plain: plain.get() })
+    }
+
+    /// [`Self::read_as`]; `plain` is made false when the phrase isn't level or something crosses it.
+    fn make_out(on: &On, block: usize, face: Option<Arc<Face>>, plain: &std::cell::Cell<bool>) -> Result<ScanText, Unread> {
         let On { cos, info, page, sight } = *on;
         layers::stage("start");
         let rows = halopdf_edit::text::ocr_words(cos, page, block).ok().flatten().ok_or(Unread::NoScan)?;
@@ -734,14 +752,20 @@ impl ScanText {
         let column = strip::column(&placed);
         let stacked = column.is_some();
         let placed = column.unwrap_or(placed);
-        let along = strip::way(&placed).ok_or(Unread::Curved)?;
-        let level = strip::settled(along) == [1.0, 0.0];
+        let way = strip::way(&placed);
+        let level = way.is_some_and(|along| strip::settled(along) == [1.0, 0.0]);
+        plain.set(level);
+        let along = way.ok_or(Unread::Curved)?;
         let none = Vec::new;
         let all_rows = sight.map_or_else(none, |sight| sight.rows.clone());
         let mut marks = repeats::marks(&all_rows, block, along);
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
-        let rows_around = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
-        let marks = Marks { on, all: marks, rows: rows_around, face, stacked };
+        let rows_around: Vec<Tilted> = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
+        let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
+        if rows_around.iter().filter(|at| crosses(at)).any(|at| placed.iter().flatten().any(|w| at.overlaps(&w.1))) {
+            plain.set(false);
+        }
+        let marks = Marks { on, all: marks, rows: rows_around, face, stacked, plain };
         let read = if level { Self::read_level(&marks, &rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         layers::stage("rows");
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
@@ -836,7 +860,8 @@ impl ScanText {
         let lies = Lies { corner, turn: Some(turn), wide: picture.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
-        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face: marks.face.clone(), faces: marks.faces(), stacked: marks.stacked };
+        let (face, faces) = (marks.face.clone(), marks.faces());
+        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
         let made = Self::rows_of(&picture, &own.rows, None, &around);
         let Made { rows: set, own: covered, clean, taken, mix } = made.ok_or(Unread::Unclear)?;
         let read = ScanText {
@@ -903,7 +928,8 @@ impl ScanText {
         let lies = Lies { corner, turn: turn.as_ref().map(|askew| askew.turn), wide: page.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats, at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
-        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face: marks.face.clone(), faces: marks.faces(), stacked: false };
+        let (face, faces) = (marks.face.clone(), marks.faces());
+        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: false, plain: Some(marks.plain) };
         let read = Self::rows_of(&page, boxed, Some(&mut slopes), &around);
         // The longest line that is askew says how much.
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
@@ -930,6 +956,9 @@ impl ScanText {
             // Each row comes off what the rows before it left.
             let (layers, mut lifted, mut mix) = lifted(&clean, row, least, around)?;
             layers::stage("lifted");
+            if let Some(plain) = around.plain.filter(|_| layers.is_some()) {
+                plain.set(false);
+            }
             // The boxes of recognized words are level even where the page was scanned askew.
             if let Some(slopes) = &mut slopes {
                 let falls = if short(row) { 0.0 } else { slope(&lifted.ink, line, SLOPE_STEP) };
@@ -993,6 +1022,12 @@ impl ScanText {
             });
         }
         Some(Made { rows, own, clean, taken, mix: mixed })
+    }
+
+    /// Whether the phrase is a plain level one that nothing crosses: a draft that can't be set on the scan can go over a cover then.
+    /// Any other has to be refused ([`Unread::NoLetter`]).
+    pub fn is_plain(&self) -> bool {
+        self.frame.is_none() && self.mix.is_none()
     }
 
     /// Set `draft` over the scan. `None` when a letter in it is neither in the scan nor in any
@@ -1433,6 +1468,8 @@ struct Around<'a> {
     faces: Vec<Arc<Face>>,
     /// Its letters stand one under the other.
     stacked: bool,
+    /// Made false when something crosses it.
+    plain: Option<&'a std::cell::Cell<bool>>,
 }
 
 /// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
@@ -1442,6 +1479,8 @@ struct Marks<'a> {
     all: Vec<Vec<Tilted>>,
     face: Option<Arc<Face>>,
     stacked: bool,
+    /// Whether nothing crosses the phrase, as far as is known yet.
+    plain: &'a std::cell::Cell<bool>,
 }
 
 impl<'a> Marks<'a> {
@@ -1547,7 +1586,7 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
 fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted]) -> f64 {
-    let around = Around { rows: others.to_vec(), elsewhere: None, face: None, faces: Vec::new(), stacked: false };
+    let around = Around { rows: others.to_vec(), elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));
