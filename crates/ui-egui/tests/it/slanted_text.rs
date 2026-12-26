@@ -275,3 +275,70 @@ fn slanted_text_is_moved_by_its_frame_and_rewrapped_by_its_side() {
         assert_eq!(depth(&h), 1, "{degrees}");
     }
 }
+
+/// The room between two rows of a paragraph isn't its text: a letter of a watermark that can be seen there opens the watermark,
+/// also while the paragraph is open. On the letters of a row it is the row that opens.
+#[test]
+fn a_press_between_two_rows_on_a_watermarks_letter_opens_the_watermark() {
+    let rows = ["The committee met on Monday to", "read the report of the year and", "decided to read it once again", "on the day after."];
+    let mut content: String = rows.iter().zip([170, 146, 122, 98]).map(|(row, y)| along(0.0, [20.0, f64::from(y)], 12.0, row)).collect();
+    content += &along(35.0, [60.0, 70.0], 40.0, "SAMPLE");
+    let mut h = whole_page(page(&content, 0));
+    let (_, body) = with(&h, "committee");
+    assert_eq!(body.rows.len(), 4, "one paragraph: {:?}", body.editor_text);
+    let (_, mark) = with(&h, "SAMPLE");
+    let on_screen = |h: &App, [x, y]: [f64; 2]| {
+        let xf = h.state().views[0].page_xform(0).unwrap();
+        xf.norm_to_screen(x as f32 / xf.pw, (240.0 - y) as f32 / xf.ph)
+    };
+    let lines = h.state().session.docs()[0].text_lines(0);
+    // Along the middle of the watermark, where it crosses the rows and the room between them.
+    let (mut between, mut on) = (Vec::new(), Vec::new());
+    for part in 1..40 {
+        let at = mark.frame.point([mark.frame.size[0] * f64::from(part) / 40.0, 0.5 * mark.frame.size[1]]);
+        let over = |grown: f64| {
+            let own = body.lines.iter().map(|i| lines[*i].rect);
+            own.into_iter().any(|r| r[0] < at[0] && at[0] < r[2] && r[1] - grown < at[1] && at[1] < r[3] + grown)
+        };
+        let inside = body.rect[0] < at[0] && at[0] < body.rect[2] && body.rect[1] < at[1] && at[1] < body.rect[3];
+        if over(-1.0) {
+            on.push(at);
+        } else if inside && !over(1.0) {
+            between.push(at);
+        }
+    }
+    assert!(between.len() > 2 && on.len() > 2, "{between:?} {on:?}");
+    for (at, says) in [(between[0], "SAMPLE"), (on[0], "committee"), (between[1], "SAMPLE"), (on[1], "committee")] {
+        let at = on_screen(&h, at);
+        clicks(&mut h, at, 1);
+        h.run_steps(20);
+        let opened = open(&h).unwrap_or_default();
+        assert!(opened.contains(says), "{at:?}: {opened:?} opened, not {says}");
+    }
+}
+
+/// The outlines at rest don't cross each other: a mark that lies over the words of the page, or is there again and again, has its
+/// own only under the pointer. Slanted text that is alone keeps it.
+#[test]
+fn a_watermarks_marks_are_outlined_under_the_pointer_only() {
+    let slants = |h: &App| outlines(h).into_iter().filter(|angle| (angle.rem_euclid(90.0) - 45.0).abs() < 40.0).count();
+    let rest = |h: &mut App| {
+        h.event(egui::Event::PointerGone);
+        h.run_steps(4);
+    };
+    let row = along(0.0, [20.0, 120.0], 12.0, "The committee met on Monday");
+    let mark = |x: f64, y: f64| along(35.0, [x, y], 12.0, "SAMPLE");
+    for (case, content, shown) in [
+        ("alone", row.clone() + &mark(30.0, 150.0), 1),
+        ("over the row", row.clone() + &mark(60.0, 95.0), 0),
+        ("again and again", row.clone() + &mark(30.0, 150.0) + &mark(120.0, 150.0) + &mark(30.0, 30.0), 0),
+    ] {
+        let mut h = whole_page(page(&content, 0));
+        rest(&mut h);
+        assert_eq!(slants(&h), shown, "{case}");
+        let (at, _) = letter(&h, "SAMPLE", 5);
+        h.hover_at(at);
+        h.run_steps(4);
+        assert_eq!(slants(&h), shown + 1, "{case}: under the pointer");
+    }
+}

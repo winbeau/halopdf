@@ -846,19 +846,62 @@ mod tests {
         (rgba, placed)
     }
 
+    /// The middle of the word that [`slanted_letters`] turns, from the top left of the picture.
+    const TURNED_AT: [f64; 2] = [600.0, 150.0];
+
+    /// A picture of "Reading" and, climbing by `degrees`, "margins", with the two as OCR places them.
+    fn slanted_letters(degrees: f64) -> (Vec<u8>, Vec<PlacedWord>) {
+        let (mut rgba, mut words) = letters(&["Reading"]);
+        let word = "margins";
+        let (high, low) = halopdf_ocr::ink_extent(word);
+        let glyphs: Vec<_> = word.chars().map(|c| halopdf_fonts::glyph_at(halopdf_fonts::INTER_REGULAR, 0, &[], c).unwrap()).collect();
+        let long = glyphs.iter().map(|glyph| glyph.width * EM).sum::<f64>();
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let reach = (0.5 * long + 0.5 * EM) as i64;
+        for (dx, dy) in (-reach..reach).flat_map(|x| (-reach..reach).map(move |y| (x, y))) {
+            let inked = (0..16).filter(|sub| {
+                let (x, y) = (dx as f64 + f64::from(sub % 4) / 4.0 + 0.125, dy as f64 + f64::from(sub / 4) / 4.0 + 0.125);
+                // Along the word from its start, and up from its baseline.
+                let (mut along, up) = (0.5 * long + x * cos - y * sin, -(x * sin + y * cos) + 0.5 * (high + low) * EM);
+                glyphs.iter().any(|glyph| {
+                    let on = (0.0..glyph.width * EM).contains(&along) && inside(&glyph.contours, [along / EM, up / EM]);
+                    along -= glyph.width * EM;
+                    on
+                })
+            });
+            let (x, y) = (TURNED_AT[0] as i64 + dx, TURNED_AT[1] as i64 + dy);
+            let inked = inked.count() as u8;
+            if inked > 0 && (0..SIZE[0] as i64).contains(&x) && (0..SIZE[1] as i64).contains(&y) {
+                let at = 4 * (y as usize * SIZE[0] + x as usize);
+                rgba[at..at + 3].fill(245 - inked * 14);
+            }
+        }
+        let turn = |[x, y]: [f64; 2]| [x * cos - y * sin, x * sin + y * cos];
+        let (across, up) = (turn([long, 0.0]), turn([0.0, (high - low) * EM]));
+        let middle = [TURNED_AT[0], SIZE[1] as f64 - TURNED_AT[1]];
+        let origin = [0, 1].map(|i| middle[i] - 0.5 * (across[i] + up[i]));
+        words.push(PlacedWord { text: word.into(), origin, across, up, confidence: None, source: "ocrs".into() });
+        (rgba, words)
+    }
+
     const PRINTED: [&str; 3] = ["Reading", "margins", "aside"];
 
     /// An app with the picture of [`PRINTED`] open as a scan, `placed` its recognized words, kept in `/scans/scan.pdf`.
     fn scanned(files: Arc<halopdf_host::ScriptedFiles>, placed: impl FnOnce(Vec<PlacedWord>) -> Vec<PlacedWord>) -> App {
         let (rgba, words) = letters(&PRINTED);
+        scan_of(files, &rgba, placed(words))
+    }
+
+    /// An app with the picture `rgba` open as a scan with the recognized `words`, kept in `/scans/scan.pdf`.
+    fn scan_of(files: Arc<halopdf_host::ScriptedFiles>, rgba: &[u8], words: Vec<PlacedWord>) -> App {
         let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).files(files).build();
         let mut app = crate::HaloPdfApp::for_unit_tests_on(Arc::new(host));
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
-        let png = halopdf_engine::export::encode_png(SIZE[0] as u32, SIZE[1] as u32, &rgba).unwrap();
+        let png = halopdf_engine::export::encode_png(SIZE[0] as u32, SIZE[1] as u32, rgba).unwrap();
         let bytes = app.session.create_from_images(&[("scan.png".into(), png)]).unwrap();
         let mut made = halopdf_engine::Session::new();
         let id = made.open("scan.pdf", None, bytes, None).unwrap();
-        made.apply(id, Edit::AddOcrText { page: 0, words: placed(words) }).unwrap();
+        made.apply(id, Edit::AddOcrText { page: 0, words }).unwrap();
         let bytes = made.save_bytes(id).unwrap().to_vec();
         app.open_bytes(&egui::Context::default(), "scan.pdf", Some("/scans/scan.pdf".into()), bytes).unwrap();
         let mut h = egui_kittest::Harness::builder().with_size(vec2(1400.0, 900.0)).build_eframe(move |cc| {
@@ -1240,21 +1283,169 @@ mod tests {
         assert!(h.state().after_scan.is_empty() && !on_page(&h).contains("gad"));
     }
 
-    /// A line the scan can't be redrawn with says so as soon as it opens: words along a slant too steep to follow.
+    const UNCLEAR: &str = "The letters here can't be made out clearly enough to change them.";
+
+    /// A level line that nothing crosses is typed over where the scan can't be redrawn, and says so as soon as it opens: here its
+    /// words were recognized where the picture has none.
     #[test]
     fn a_line_that_cannot_be_redrawn_says_so_when_it_opens() {
-        let steep = |words: Vec<PlacedWord>| {
-            let turn = |[x, y]: [f64; 2]| [x * 0.940 - y * 0.342, x * 0.342 + y * 0.940];
-            words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), ..w }).collect::<Vec<_>>()
-        };
-        let mut h = scanned(files(), steep);
-        open_phrase(&mut h, 100.0, 135.0);
+        let lower = |words: Vec<PlacedWord>| words.into_iter().map(|w| PlacedWord { origin: [w.origin[0], w.origin[1] - 100.0], ..w }).collect();
+        let mut h = scanned(files(), lower);
+        open_phrase(&mut h, 100.0, 235.0);
         until_read(&mut h);
         let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
         assert!(says(&h, TYPED_OVER), "{text:?}");
         // The new text shows over its cover, as it will be applied.
         typed(&mut h, "gad");
         assert!(says(&h, TYPED_OVER) && scan(&h).texture().is_none());
+    }
+
+    /// Where a cover would hide other text, a line that the scan can't be redrawn with is there to select and copy, and what is
+    /// typed is refused with the reason: nothing on the page changes, nor in the document.
+    #[test]
+    fn a_line_that_would_hide_others_takes_no_typing() {
+        // Where the picture has nothing.
+        let steep = |words: Vec<PlacedWord>| {
+            let turn = |[x, y]: [f64; 2]| [x * 0.940 - y * 0.342, x * 0.342 + y * 0.940];
+            let lower = |[x, y]: [f64; 2]| [x, y - 100.0];
+            words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), origin: lower(w.origin), ..w }).collect::<Vec<_>>()
+        };
+        // The same level, with a word along a slant across them.
+        let crossed = |words: Vec<PlacedWord>| {
+            let mut words: Vec<_> = words.into_iter().map(|w| PlacedWord { origin: [w.origin[0], w.origin[1] - 100.0], ..w }).collect();
+            let (long, high) = (words[0].across[0], words[0].up[1]);
+            words.push(PlacedWord {
+                text: "SPECIMEN".into(),
+                origin: [160.0, 20.0],
+                across: [0.8 * long, 0.6 * long],
+                up: [-0.6 * high, 0.8 * high],
+                confidence: None,
+                source: "ocrs".into(),
+            });
+            words
+        };
+        type Place = fn(Vec<PlacedWord>) -> Vec<PlacedWord>;
+        let cases: [(&str, Place, [f32; 2]); 2] = [("slanted", steep, [100.0, 221.0]), ("crossed", crossed, [80.0, 235.0])];
+        for (case, place, [x, y]) in cases {
+            let mut h = scanned(files(), place);
+            let state = |h: &App| {
+                let doc = &h.state().session.docs()[0];
+                (doc.bytes.clone(), doc.undo_depth(), doc.edit_generation())
+            };
+            let before = state(&h);
+            open_phrase(&mut h, x, y);
+            until_read(&mut h);
+            let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
+            let doc = &h.state().session.docs()[0];
+            let why =
+                (doc.may_be_typed_over(0, 0), doc.scan_text_refusal(0, 0), scan(&h).set.as_ref().map(|(text, set)| (text.clone(), set.is_some())));
+            assert!(says(&h, UNCLEAR) && !says(&h, TYPED_OVER), "{case}: {text:?} says why: {why:?}");
+            h.event(egui::Event::PointerGone);
+            h.run_steps(3);
+            let shown = h.render().unwrap();
+            typed(&mut h, "gad");
+            h.key_press(egui::Key::Backspace);
+            h.event(egui::Event::Paste("pasted".into()));
+            h.run_steps(3);
+            let ed = h.state().views[0].session.line_editor.as_ref().unwrap();
+            assert!(ed.text == text && !ed.has_changes(), "{case}: {:?}", ed.text);
+            assert!(says(&h, UNCLEAR) && scan(&h).texture().is_none(), "{case}");
+            // The words themselves: the note beside them can have another tone, and the caret blinks.
+            let (page, now) = (h.state().views[0].page_screen_rect(0).unwrap(), h.render().unwrap());
+            let letters = egui::Rect::from_min_max(screen(&h, 60.0, 100.0), screen(&h, 560.0, 290.0)).intersect(page);
+            let other = |x: u32, y: u32| shown.get_pixel(x, y) != now.get_pixel(x, y);
+            let changed = (letters.min.y as u32..letters.max.y as u32)
+                .flat_map(|y| (letters.min.x as u32..letters.max.x as u32).map(move |x| (x, y)))
+                .filter(|(x, y)| other(*x, *y))
+                .count();
+            assert!(changed < 200, "{case}: {changed} pixels changed, which no caret has");
+            // It can be selected, for Copy.
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.run_steps(2);
+            let selected = h.state().views[0].session.line_editor.as_ref().and_then(|ed| ed.selection).unwrap();
+            assert_eq!(selected.range(), 0..text.chars().count(), "{case}");
+            let modifiers = egui::Modifiers::COMMAND;
+            h.event(egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers });
+            h.run_steps(4);
+            assert!(state(&h) == before, "{case}: the document is as it was");
+        }
+    }
+
+    /// In a line that a watermark crosses, a letter that can't be drawn in the picture doesn't stay. What was typed before it does,
+    /// and typing goes on from there.
+    #[test]
+    fn a_letter_that_cannot_be_drawn_does_not_stay_in_a_crossed_line() {
+        const NONE: &str = "No font on this computer has a letter of the new text.";
+        let crossed = |mut words: Vec<PlacedWord>| {
+            words.push(PlacedWord {
+                text: "SPECIMEN".into(),
+                origin: [160.0, 90.0],
+                across: [160.0, 120.0],
+                up: [-18.0, 24.0],
+                confidence: None,
+                source: "ocrs".into(),
+            });
+            words
+        };
+        let mut h = scanned(files(), crossed);
+        open_phrase(&mut h, 80.0, 135.0);
+        until_read(&mut h);
+        let text = |h: &App| h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
+        typed(&mut h, "g");
+        h.run_steps(2);
+        let good = text(&h);
+        assert!(good.contains('g') && !says(&h, NONE) && scan(&h).texture().is_some(), "{good:?}");
+        typed(&mut h, "\u{E123}");
+        h.run_steps(3);
+        assert_eq!(text(&h), good);
+        assert!(says(&h, NONE) && scan(&h).texture().is_some(), "the last good picture stays");
+        typed(&mut h, "a");
+        h.run_steps(3);
+        assert!(text(&h).contains("ga") && !says(&h, NONE), "{:?}", text(&h));
+        let ctx = h.ctx.clone();
+        h.state_mut().execute(&ctx, "edit.undo");
+        h.run_steps(3);
+        assert!(!text(&h).contains('\u{E123}'), "{:?}", text(&h));
+    }
+
+    /// The box round a line of a scan can end before its last letter does. A click on that letter opens the line all the same.
+    #[test]
+    fn a_click_on_the_last_letter_of_a_line_opens_it() {
+        let short = |mut words: Vec<PlacedWord>| {
+            let last = words.last_mut().unwrap();
+            last.across[0] -= 14.0;
+            words
+        };
+        let mut h = scanned(files(), short);
+        let word = letters(&PRINTED).1.pop().unwrap();
+        let end = (word.origin[0] + word.across[0] - 14.0) as f32;
+        let k = h.state().views[0].page_screen_rect(0).unwrap().width() / SIZE[0] as f32;
+        for past in [4.0, 6.0] {
+            let at = screen(&h, end + past / k, 138.0);
+            click(&mut h, at);
+            assert!(h.state().views[0].session.line_editor.is_some(), "{past} pixels past the box");
+            h.state_mut().views[0].session.line_editor = None;
+            let away = screen(&h, 450.0, 280.0);
+            h.hover_at(away);
+            h.run_steps(3);
+        }
+    }
+
+    /// The draft on screen can be some keys behind the text. Its letters and the caret go with those of the text that are the same.
+    #[test]
+    fn a_draft_some_keys_behind_has_its_letters_in_the_right_places() {
+        let typed = Carried::between("one two", "one red two");
+        assert_eq!([0, 4, 6, 8, 11].map(|at| typed.before(at)), [0, 4, 4, 4, 7], "what was typed is where it goes in");
+        assert_eq!([0, 3, 4, 7].map(|at| typed.since(at)), [0, 3, 4, 11]);
+        let gone = Carried::between("one red two", "one two");
+        assert_eq!([4, 7].map(|at| gone.before(at)), [4, 11]);
+        assert_eq!([5, 11].map(|at| gone.since(at)), [4, 7]);
+        let same = Carried::between("one", "one");
+        assert_eq!([0, 1, 3].map(|at| (same.before(at), same.since(at))), [(0, 0), (1, 1), (3, 3)]);
+        for (was, now) in [("", "a"), ("a", ""), ("aaa", "aaaa"), ("ab", "ba")] {
+            let carried = Carried::between(was, now);
+            assert!((0..=now.len()).all(|at| carried.before(at) <= was.len()) && (0..=was.len()).all(|at| carried.since(at) <= now.len()));
+        }
     }
 
     /// Words along a slant are redrawn along it, so nothing is said of typing over them.
@@ -1273,27 +1464,19 @@ mod tests {
     }
 
     /// Recognized words that run along a slant, up the page or upside down open where they are, with the caret among their letters,
-    /// and what lies beside them in the upright box round them isn't theirs.
+    /// and are redrawn along it as they are typed in. What lies beside them in the upright box round them isn't theirs.
     #[test]
     fn slanted_recognized_words_open_where_they_are() {
         for degrees in [2.0_f64, 15.0, -35.0, 90.0, 180.0] {
+            let (rgba, words) = slanted_letters(degrees);
             let (sin, cos) = degrees.to_radians().sin_cos();
-            let turn = move |[x, y]: [f64; 2]| [x * cos - y * sin, x * sin + y * cos];
-            // The first word stays level, and the second goes round the middle of the page.
-            let slanted = move |mut words: Vec<PlacedWord>| {
-                words.truncate(2);
-                let word = &mut words[1];
-                (word.across, word.up) = (turn(word.across), turn(word.up));
-                word.origin = [0, 1].map(|i| [600.0, 150.0][i] - 0.5 * (word.across[i] + word.up[i]));
-                words
-            };
-            let mut h = scanned(files(), slanted);
-            let long = letters(&PRINTED).1[1].across[0];
+            let long = words[1].across[0].hypot(words[1].across[1]);
             // `along` of the word's length from its middle, and `down` points below that.
             let spot = |along: f64, down: f64| {
-                let [x, y] = turn([along * long, -down]);
-                [600.0 + x, 150.0 - y].map(|v| v as f32)
+                let [x, y] = [along * long, -down];
+                [TURNED_AT[0] + x * cos - y * sin, TURNED_AT[1] - x * sin - y * cos].map(|v| v as f32)
             };
+            let mut h = scan_of(files(), &rgba, words.clone());
             let mut carets = Vec::new();
             for along in [-0.3, 0.0, 0.3] {
                 let [x, y] = spot(along, 0.0);
@@ -1310,12 +1493,13 @@ mod tests {
             let k = h.state().views[0].page_screen_rect(0).unwrap().width() / SIZE[0] as f32;
             let highest = |h: &App| frames(h).into_iter().map(|[long, high]| long.min(high)).fold(0.0, f32::max) / k;
             assert!((30.0..80.0).contains(&highest(&h)), "{degrees}: {}", highest(&h));
-            // One that leaves it room for its row on the page, which upwards isn't much.
-            typed(&mut h, "l");
-            assert!(h.state().views[0].session.line_editor.as_ref().unwrap().text.contains('l'), "{degrees}");
+            typed(&mut h, "i");
+            h.run_steps(2);
+            assert!(h.state().views[0].session.line_editor.as_ref().unwrap().text.matches('i').count() == 2, "{degrees}: it is typed");
+            assert!(scan(&h).texture().is_some() && !says(&h, TYPED_OVER), "{degrees}: the scan is redrawn");
             assert!((30.0..80.0).contains(&highest(&h)), "{degrees}, typed in: {}", highest(&h));
             if degrees == -35.0 {
-                let mut h = scanned(files(), slanted);
+                let mut h = scan_of(files(), &rgba, words);
                 let [x, y] = spot(0.3, -55.0);
                 let at = screen(&h, x, y);
                 click(&mut h, at);

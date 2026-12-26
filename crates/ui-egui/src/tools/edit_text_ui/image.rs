@@ -1170,6 +1170,44 @@ mod waiting_click_tests {
         }
     }
 
+    /// While the page is being read the click says so, and it waits for a line that is still to come when others are there.
+    #[test]
+    fn a_click_on_a_page_that_is_being_read_says_so_and_waits_for_its_line() {
+        use egui_kittest::kittest::Queryable as _;
+        const READ: &str = "This page is still being read. The text you clicked opens as soon as it is.";
+        let says = |h: &App| h.query_all_by_label(READ).next().is_some();
+        let mut h = unread_scan();
+        click(&mut h, 0.3, 0.25);
+        assert!(!says(&h), "nothing is reading it");
+        let mut h = unread_scan();
+        h.state_mut().begin_reading_for_tests();
+        click(&mut h, 0.3, 0.75);
+        h.run_steps(2);
+        assert!(picture_is_selected(&h), "there is only the picture so far");
+        assert_eq!(h.state().views[0].session.being_read, Some(0..=0));
+        assert!(says(&h), "{:?}", h.state().views[0].session.image_selection.as_ref().and_then(|selection| selection.waits_at()));
+        // Other rows come first.
+        read(&mut h);
+        assert!(says(&h) && typing(&h).is_none());
+        let word = |text: &str, y: f64| PlacedWord {
+            text: text.into(),
+            origin: [80.0, y],
+            across: [160.0, 0.0],
+            up: [0.0, 24.0],
+            confidence: Some(99.0),
+            source: String::new(),
+        };
+        let ctx = h.ctx.clone();
+        let high = f64::from(h.state().session.docs()[0].info.pages[0].height);
+        let wide = f64::from(h.state().session.docs()[0].info.pages[0].width);
+        let mut last = word("Later", 0.22 * high);
+        (last.origin[0], last.across[0], last.up[1]) = (0.2 * wide, 0.4 * wide, 0.06 * high);
+        assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::AddOcrText { page: 0, words: vec![last] }));
+        h.run_steps(4);
+        assert_eq!(typing(&h), Some("Later"));
+        assert!(!says(&h));
+    }
+
     #[test]
     fn a_click_beside_the_text_that_is_being_read_keeps_the_picture() {
         let mut h = unread_scan();

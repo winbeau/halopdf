@@ -119,6 +119,11 @@ impl TextFrame {
         self.with(self.rect.expand(by))
     }
 
+    /// It without `by` at each side.
+    pub(super) fn shrink(self, by: f32) -> Self {
+        self.with(self.rect.shrink(by.min(0.5 * self.rect.width()).min(0.5 * self.rect.height())))
+    }
+
     /// It moved `by` on screen.
     pub(crate) fn moved(self, by: Vec2) -> Self {
         self.with(self.rect.translate(self.slant.own_way(by)))
@@ -196,6 +201,11 @@ impl TextFrame {
         }
         path.close_path();
         path
+    }
+
+    /// Whether its text runs neither level nor turned by quarters.
+    pub(super) fn is_along_a_slant(self) -> bool {
+        self.way() == 2
     }
 
     /// Whether `other` is text that runs another way: level, turned, or along a slant.
