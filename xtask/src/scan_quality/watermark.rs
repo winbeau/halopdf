@@ -563,8 +563,9 @@ impl Bench {
         Ok(bad)
     }
 
-    /// What is found on the first page of a real scan: how many paragraphs and where, never what they say.
-    pub(super) fn look_at(&self, path: &Path) -> Result<()> {
+    /// What is found on the first page of a real scan: how many paragraphs and where, never what they say. With `change`, a
+    /// character of each row is changed as well, one at a time, and with a folder for pictures each is kept before and after.
+    pub(super) fn look_at(&self, path: &Path, change: bool) -> Result<()> {
         let bytes = Arc::new(std::fs::read(path).with_context(|| path.display().to_string())?);
         let (mut session, id) = open(&bytes)?;
         let start = Instant::now();
@@ -576,18 +577,60 @@ impl Bench {
         let ppi = 72.0 * f64::from(wide.max(1)) / f64::from(info.width);
         let read = Read::of(&session, id, ppi)?;
         println!("{} paragraphs, read in {took:.2} s", read.blocks.len());
+        let bytes = session.save_bytes(id)?;
+        let was = shown(&bytes, ppi)?;
+        self.keep("look", &[&boxed(&was, &read, &[])])?;
         for (i, (block, frame)) in read.blocks.iter().zip(&read.frames).enumerate() {
-            let [l, t, r, b] = frame.bounds().map(f64::round);
-            println!(
-                "{i:>4}: {} rows, {:>3} characters, {l} {t} {r} {b}, falls {:.1}°",
-                block.rows.len(),
-                letters_of(&block.text).len(),
-                falls(frame)
-            );
+            let ([x, y], [w, h]) = (frame.origin.map(f64::round), frame.size.map(f64::round));
+            let letters = letters_of(&block.text).len();
+            println!("{i:>4}: {} rows, {letters:>3} characters, from {x} {y}, {w} × {h}, falls {:.1}°", block.rows.len(), falls(frame));
+            for (row, line) in block.editor_text.lines().enumerate().filter(|_| change) {
+                let Some(draft) = with_another(line) else { continue };
+                let draft = block.editor_text.lines().enumerate().map(|(k, line)| if k == row { draft.as_str() } else { line });
+                let one = Recognized { bytes: bytes.clone(), block: i, text: block.editor_text.clone(), draft: draft.collect::<Vec<_>>().join("\n") };
+                let mut plain = false;
+                let (after, took, how) = match self::change(&one, &mut plain)? {
+                    Made::Not(why) => {
+                        println!("      row {row}: {why}");
+                        continue;
+                    }
+                    Made::Set(bytes, took, wrong) => (shown(&bytes, ppi)?, took, wrong.unwrap_or_default()),
+                };
+                same_size(&[&was, &after])?;
+                let high = frame.size[1] / block.rows.len().max(1) as f64;
+                let own = pixels(frame, [-0.6 * high, -0.35 * high, frame.size[0] + 0.6 * high, frame.size[1] + 0.35 * high], (was.w, was.h));
+                let mut near = vec![false; was.px.len()];
+                own.iter().for_each(|i| near[*i] = true);
+                let off = |i: &usize| (0..3).map(|c| was.px[*i][c].abs_diff(after.px[*i][c])).max().unwrap_or(0);
+                let count = |here: bool| (0..near.len()).filter(|i| near[*i] == here).filter(|i| off(i) > 0).count();
+                let how = [if plain { "typed over the scan" } else { "" }, how.as_str()]
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                println!("      row {row}: {} px of it changed, {} elsewhere, {took:.2} s  {how}", count(true), count(false));
+                let corners = frame.corners();
+                let cut = |page: &Page| around(page, &[Letter { c: ' ', corners }]);
+                self.keep(&format!("look-{i}-{row}"), &[&cut(&was), &cut(&after)])?;
+            }
         }
-        let page = shown(&session.save_bytes(id)?, ppi)?;
-        self.keep("look", &[&boxed(&page, &read, &[])])
+        Ok(())
     }
+}
+
+/// `line` with the character nearest its middle that can be changed for another of its kind.
+fn with_another(line: &str) -> Option<String> {
+    let chars: Vec<char> = line.chars().collect();
+    let middle = chars.len() / 2;
+    let other = |c: char| match c {
+        '0'..='8' => char::from_u32(u32::from(c) + 1),
+        '9' => Some('3'),
+        'a'..='y' | 'A'..='Y' => char::from_u32(u32::from(c) + 1),
+        '\u{4e00}'..='\u{9fff}' => chars.iter().rev().copied().chain(['文']).find(|o| *o != c && matches!(o, '\u{4e00}'..='\u{9fff}')),
+        _ => None,
+    };
+    let (at, new) = (0..chars.len()).filter_map(|i| Some((i, other(chars[i])?))).min_by_key(|(i, _)| i.abs_diff(middle))?;
+    Some(chars.iter().enumerate().map(|(i, c)| if i == at { new } else { *c }).collect())
 }
 
 const SONGTI_BOLD: Face = Face(SONGTI, 1, None, 0.0, 0);
@@ -1002,7 +1045,7 @@ mod tests {
         let (sin, cos) = (-35.0f64).to_radians().sin_cos();
         let mark = (Tilted { origin: [100.0, 300.0], along: [cos, sin], down: [-sin, cos], size: [400.0, 30.0] }, 1);
         let texts = [row(100.0), row(160.0), mark];
-        let on = mark.0.point([200.0, 15.0]);
+        let on = mark.0.point([240.0, 15.0]);
         assert_eq!(meant(&texts, 2.0, on), Some(1), "{on:?} is on both");
         assert_eq!(meant(&texts, 2.0, mark.0.point([120.0, 15.0])), Some(2));
         assert_eq!(meant(&texts, 2.0, [450.0, 240.0]), None, "in the upright box around the mark, but not on it");

@@ -33,7 +33,7 @@ use halopdf_render::{PageRenderer, RenderRequest};
 
 use print::{Edges, Line, Page, Scan, Screen, Type};
 
-const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [watermark] [--only <part of a watermark sample's name>] [--file <a scan to look at>] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
+const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [watermark] [--only <part of a watermark sample's name>] [--file <a scan to look at> [--change]] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
 
 /// How much worse than recorded a sample may come out.
 const SLACK: f64 = 0.02;
@@ -424,7 +424,7 @@ fn sample_fonts(manifest: &crate::assets::Manifest, dir: &Path, files: &[&str], 
 pub fn run(args: &[String]) -> Result<()> {
     const GROUPS: [&str; 8] = ["common", "rare", "colour", "screen", "chinese", "askew", "borrowed", "watermark"];
     let (mut groups, mut out, mut fonts, mut fetch) = (Vec::new(), None, None, false);
-    let (mut only, mut file) = (None, None);
+    let (mut only, mut file, mut change) = (None, None, false);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -432,6 +432,7 @@ pub fn run(args: &[String]) -> Result<()> {
             "--fonts" => fonts = Some(PathBuf::from(it.next().context(USAGE)?)),
             "--fetch" => fetch = true,
             "--only" => only = Some(it.next().context(USAGE)?),
+            "--change" => change = true,
             "--file" => file = Some(PathBuf::from(it.next().context(USAGE)?)),
             group if GROUPS.contains(&group) => groups.push(group),
             other => bail!("unexpected argument `{other}`\n{USAGE}"),
@@ -446,7 +447,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let root = crate::assets::root();
     let samples = fonts.unwrap_or_else(|| root.join("target/scan-fonts"));
     if let Some(file) = file {
-        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file);
+        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file, change);
     }
     if groups.contains(&"borrowed") {
         let faces = PAIRS.iter().flat_map(|p| [p.1.0, p.2.0]).filter(|file| !is_system(file));
