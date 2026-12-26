@@ -119,25 +119,7 @@ impl PpOcr {
 
     /// [`PpOcr::recognize_inks`], and whether it is anything else than the lines `found` say.
     fn read_inks(&self, image: &OcrImage, found: &[RotatedRect]) -> Result<Option<(Vec<Line>, bool)>, OcrError> {
-        let t = std::time::Instant::now(); // DEV
-        let inks = layers(image);
-        eprintln!(
-            "DEV layers {:.3} {:?} tangle {:?}",
-            t.elapsed().as_secs_f64(),
-            inks.as_ref().map(|i| i.light.clone()),
-            inks.as_ref().map(|i| tangle(&i.whose, i.width, 0))
-        ); // DEV
-        if let (Some(inks), Some(dir)) = (&inks, std::env::var_os("HALO_LAYERS")) {
-            // DEV
-            for (i, layer) in inks.images.iter().enumerate() {
-                let mut raw = Vec::new();
-                raw.extend(image.width().to_le_bytes());
-                raw.extend(image.height().to_le_bytes());
-                raw.extend(layer.rgba().chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
-                std::fs::write(std::path::Path::new(&dir).join(format!("layer{i}.rgb")), raw).ok();
-            }
-        } // DEV
-        let Some(inks) = inks.filter(|inks| tangle(&inks.whose, inks.width, 0) >= TANGLED) else { return Ok(None) };
+        let Some(inks) = layers(image).filter(|inks| tangle(&inks.whose, inks.width, 0) >= TANGLED) else { return Ok(None) };
         let mut ends = Ends::default();
         let mut others = Vec::with_capacity(inks.images.len());
         let mut slanted = false;
@@ -152,9 +134,7 @@ impl PpOcr {
             }
             others.push(glance);
         }
-        eprintln!("DEV glanced {:.3} slanted {slanted}", t.elapsed().as_secs_f64()); // DEV
         let read = if slanted { (self.each_sheet(image, found, &inks, others)?, true) } else { self.mended(image, found, &inks, &others)? };
-        eprintln!("DEV read {:.3} other {}", t.elapsed().as_secs_f64(), read.1); // DEV
         Ok(Some(read))
     }
 

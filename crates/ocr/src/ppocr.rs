@@ -247,9 +247,7 @@ impl PpOcr {
 
     /// The text on `image`, line by line in reading order.
     pub fn recognize(&self, image: &OcrImage) -> Result<Vec<Line>, OcrError> {
-        let t = std::time::Instant::now(); // DEV
         let found = whole_rows(self.detect(image, 0.0, 1.0)?.iter().map(upright).collect());
-        eprintln!("DEV detect {:.3}", t.elapsed().as_secs_f64()); // DEV
         match self.recognize_inks(image, &found)? {
             Some(lines) => Ok(lines),
             None => self.as_it_is(image, &found),
