@@ -13,10 +13,15 @@ const ROOM: f64 = 0.15;
 const INK: f32 = 0.1;
 const ENOUGH: usize = 40;
 
-/// Whether two rows run the same way and are as high as each other, as the marks all over a page do.
+/// Whether a row runs along a slant or turned, and not level on a page that was scanned a little askew.
+pub(super) fn slanted(at: &Tilted) -> bool {
+    at.along[1].abs() > 0.08 || at.along[0] < 0.0
+}
+
+/// Whether two slanted rows run the same way and are as high as each other, as the marks all over a page do.
 pub(super) fn alike(a: &Tilted, b: &Tilted) -> bool {
     let same_way = (a.along[0] * b.along[1] - a.along[1] * b.along[0]).abs() < 0.01 && a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.0;
-    same_way && (a.size[1] / b.size[1].max(1e-6) - 1.0).abs() < 0.08
+    slanted(a) && same_way && (a.size[1] / b.size[1].max(1e-6) - 1.0).abs() < 0.08
 }
 
 /// What the ink of each of the page's rows takes from the paper where it covers that. `None` where too little of it is seen by itself.
@@ -29,7 +34,7 @@ pub(super) fn inks(page: &Sight) -> Vec<Option<[f32; 3]>> {
     }
     // Slanted rows that look the same are marks: what one shows is so for all.
     let shared = |(k, own): (usize, &Option<[f32; 3]>)| {
-        if boxes[k].is_level() {
+        if !slanted(&boxes[k]) {
             return *own;
         }
         let mut all: Vec<[f32; 3]> = boxes.iter().zip(&found).filter(|(at, _)| alike(at, &boxes[k])).filter_map(|(_, ink)| *ink).collect();
@@ -65,4 +70,46 @@ fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<[f32; 3]> {
     let whole: Vec<[f32; 3]> = ink.into_iter().filter(|(strong, _)| (0.75 * usual..=1.25 * usual).contains(strong)).map(|(_, c)| c).collect();
     let sum = whole.iter().fold([0.0f32; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
     Some(sum.map(|v| v / whole.len().max(1) as f32))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::super::sight::SeenRow;
+    use super::super::slant::Scan;
+    use super::*;
+
+    /// A page of bars: a black row, grey marks that cross it and a row in red that it reaches into.
+    #[test]
+    fn a_row_shows_its_own_ink_beside_what_crosses_it() {
+        let (w, h) = (600, 400);
+        let slant = |x: f64, y: f64| {
+            let (sin, cos) = (-35f64).to_radians().sin_cos();
+            Tilted { origin: [x, y], along: [cos, sin], down: [-sin, cos], size: [260.0, 30.0] }
+        };
+        let rows = [
+            (Tilted::level([60.0, 180.0, 540.0, 230.0]), [20u8, 20, 24]),
+            (Tilted::level([200.0, 222.0, 400.0, 270.0]), [200, 40, 40]),
+            (slant(80.0, 330.0), [170, 168, 172]),
+            (slant(330.0, 380.0), [170, 168, 172]),
+        ];
+        let mut px = vec![[242u8, 240, 232]; w * h];
+        for (at, colour) in rows.iter().rev() {
+            for (i, px) in px.iter_mut().enumerate() {
+                let own = at.own([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5]);
+                let inside = (0.0..at.size[0]).contains(&own[0]) && (0.0..at.size[1]).contains(&own[1]);
+                if inside && own[0].rem_euclid(16.0) < 6.0 {
+                    *px = *colour;
+                }
+            }
+        }
+        let seen = rows.iter().enumerate().map(|(block, (at, _))| SeenRow { block, text: "bars".into(), at: *at, whole: true }).collect();
+        let page = Sight::with(1.0, Arc::new(Scan { w, h, px }), seen, Vec::new());
+        for ((_, colour), found) in rows.iter().zip(inks(&page)) {
+            let wanted = [242.0, 240.0, 232.0].iter().zip(colour).map(|(paper, ink)| (paper - f32::from(*ink)) / 255.0);
+            let found = found.unwrap();
+            assert!(wanted.zip(found).all(|(a, b)| (a - b).abs() < 0.08), "{found:?} for {colour:?}");
+        }
+    }
 }

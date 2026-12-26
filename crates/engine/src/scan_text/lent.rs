@@ -5,7 +5,7 @@
 //! lines have were compared and are the same, give or take what the scan does to one letter printed
 //! twice. Each line is compared with the one being edited, never with another lender.
 
-use super::pixels::Field;
+use super::pixels::{Field, length, sub};
 use super::{Letter, On, Row, ScanText, middle, widths};
 
 /// How far apart two pictures of a letter are (of its ink) when nothing on the line says how
@@ -166,11 +166,24 @@ impl ScanText {
             found.dedup();
             found
         };
+        // Where rows cross, one that runs another way or is in another ink has nothing to lend.
+        let sight = on.sight.filter(|_| self.frame.is_some() || !self.mixes.is_empty());
+        let row_of = |block: usize| {
+            let (sight, k) = sight.and_then(|sight| Some((sight, sight.rows.iter().position(|row| row.block == block)?)))?;
+            Some((sight.rows[k].at, sight.row_inks().get(k).copied().flatten()))
+        };
+        let own = row_of(block);
+        let of_its_kind = |other: usize| {
+            let (Some((at, ink)), Some((there, other))) = (own, row_of(other)) else { return true };
+            let same_way = if super::kinds::slanted(&at) { super::kinds::alike(&at, &there) } else { !super::kinds::slanted(&there) };
+            same_way && ink.zip(other).is_none_or(|(a, b)| length(sub(a, b)) < 0.3 * length(a).max(length(b)))
+        };
         // Those with the most letters the phrase lacks first; among these, the nearest.
         let mut lenders: Vec<(usize, usize, usize)> = blocks
             .iter()
             .enumerate()
             .filter(|(i, b)| *i != block && b.invisible && b.size > 0.6 * size && b.size < 1.7 * size)
+            .filter(|(i, _)| of_its_kind(*i))
             .filter(|(_, b)| row(&b.editor_text, true).into_iter().filter(|c| telling(*c)).count() >= COMMON)
             .map(|(i, b)| (row(&b.editor_text, false).len(), i, b.editor_text.chars().count()))
             .filter(|(new, _, _)| *new > 0)

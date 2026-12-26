@@ -943,7 +943,7 @@ impl ScanText {
         let same = |other: &[Vec<halopdf_edit::text::OcrWord>]| other.len() == 1 && said(other) == said(rows);
         let kind = |other: &[Vec<halopdf_edit::text::OcrWord>]| {
             let first = |rows: &[Vec<halopdf_edit::text::OcrWord>]| Some(rows.first()?.first()?.at);
-            other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| !a.is_level() && kinds::alike(&a, &b))
+            other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| kinds::alike(&a, &b))
         };
         let known_face = || sight.and_then(|sight| sight.prints.face_of(same, 0.7).or_else(|| sight.prints.face_of(kind, KIND)));
         let face = face.or_else(|| known_face().filter(|_| !level));
@@ -958,7 +958,7 @@ impl ScanText {
         if rows_around.iter().map(|row| row.at).filter(|at| crosses(at)).any(|at| placed.iter().flatten().any(|w| at.overlaps(&w.1))) {
             plain.set(false);
         }
-        let copied = || if own.is_some_and(|own| on.copies && !all_rows[own].at.is_level()) { Self::copied(on, block, rows) } else { None };
+        let copied = || if own.is_some_and(|own| on.copies && kinds::slanted(&all_rows[own].at)) { Self::copied(on, block, rows) } else { None };
         // Copies of a mark run the same way.
         let way = sight.filter(|_| !level && known.is_none()).and_then(|sight| sight.prints.along_of(kind));
         let marks = Marks { on, way, copied: &copied, all: marks, rows: rows_around, ink, face, stacked, plain, known, found };
@@ -2033,7 +2033,7 @@ impl Found {
         };
         let mut found = self.fitted(row, like, (faces, among)).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
-        let rest = Among::Rest { all: score(&found) >= NEARLY, dressed: mark };
+        let rest = Among::Rest { all: score(&found) >= LIKELY, dressed: mark };
         if among == Among::Usual && score(&found) < CLOSE && rest != (Among::Rest { all: false, dressed: false }) {
             // It may be a face that is seldom used, or made to look otherwise.
             let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, rest));
@@ -2193,6 +2193,8 @@ fn tone(chars: &mut [Old], ink: &[Field; 3], all: &[[f32; 3]], from: f32) {
 const CROSSED: f64 = 0.955;
 /// The score from which a line's typeface is thought to be the one, when other ink that crosses it is in the way yet.
 const NEARLY: f64 = 0.8;
+/// The score from which one that is like the line's, but not its own, says that its own may be among those seldom used.
+const LIKELY: f64 = 0.9;
 
 impl Row {
     /// The row on a page of which the picture it was found on starts at `corner`.
