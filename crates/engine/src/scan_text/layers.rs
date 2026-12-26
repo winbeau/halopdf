@@ -157,7 +157,8 @@ impl Mix {
                 return (0.0, 0.0);
             }
             let there = ((dot(changes, off) - both * dot(own, off) / a) / alone).clamp(0.0, 1.0);
-            return (there, ((alone - 4e-4) / (alone + 4e-4)).max(0.0));
+            // The more the line's ink covers, the more it matters by how much exactly, and what is around says it better.
+            return (there, ((alone - 4e-4) / (alone + 4e-4)).max(0.0) * (1.0 - much).powi(2));
         }
         let there = (dot(changes, off) / square).clamp(0.0, 1.0);
         // At its edges it is least known how much of a pixel the line's ink covers.
@@ -1047,17 +1048,7 @@ impl<'a> Layers<'a> {
         let own = |i: usize| !by_colour && drawn.is_some_and(|drawn| length(drawn.taken[i]) > 0.02);
         // Once the line is drawn, what is beside its strokes isn't taken for their edges.
         let seen_lit = if drawn.is_some() { &self.any_lit } else { &self.lit };
-        let mut lit: Vec<bool> = (0..hidden.len()).map(|i| seen_lit[i] && !hidden[i] && !own(i)).collect();
-        if let Some(drawn) = drawn {
-            // A picture that was sharpened or compressed has a rim around letters that looks like other ink. That is nowhere but there.
-            let letters: Vec<bool> = drawn.taken.iter().map(|taken| length(*taken) > 0.05).collect();
-            let near = spread(&letters, w, 3);
-            for piece in pieces(&lit, w) {
-                if piece.iter().filter(|i| near[**i]).count() * 20 > 17 * piece.len() {
-                    piece.into_iter().for_each(|i| lit[i] = false);
-                }
-            }
-        }
+        let lit: Vec<bool> = (0..hidden.len()).map(|i| seen_lit[i] && !hidden[i] && !own(i)).collect();
         spread(&lit, w, if by_colour { (0.12 * high).clamp(4.0, 12.0) } else { (0.5 * high).max(9.0) } as usize)
     }
 
@@ -1294,7 +1285,7 @@ mod tests {
                 let under = [0, 1, 2].map(|c: usize| paper[c] - wanted * colours.light[c]);
                 let seen = [0, 1, 2].map(|c: usize| (1.0 - covers) * under[c] + covers * (colours.dark[c] + wanted * colours.veil[c]));
                 let (there, sure) = mix.through(0, seen, drawn);
-                assert!((there - wanted).abs() < 0.22 && sure > 0.8, "{covers} for {drawn}: {there} for {wanted}, {sure}");
+                assert!((there - wanted).abs() < 0.22 && sure > 0.8 * (1.0 - drawn).powi(2), "{covers} for {drawn}: {there} for {wanted}, {sure}");
             }
         }
     }

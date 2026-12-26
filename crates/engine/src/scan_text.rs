@@ -1883,6 +1883,9 @@ fn drawn<'a>(sketch: &Sketch, colours: &'a Colours, page: &Picture) -> layers::D
     layers::Drawn { taken: sketch.drawn(page.w, page.h), solid: sketch.solid, colours }
 }
 
+/// How alike a row and its typeface have to be still, once its ink is told by that, when they were nearly the same before.
+const SURELY: f64 = 0.96;
+
 /// A row's ink, its words and their top and bottom there, and what is known of its print.
 struct Found {
     lifted: Lifted,
@@ -1953,7 +1956,9 @@ impl Found {
             let Some((lifted, mix)) = layers.split(Some(drawn)) else { break };
             let Some(seen) = measure(&lifted.ink, row, now.print.off) else { break };
             let again = fit::again(&Line { ink: &lifted.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, fit);
-            let Some(again) = again.filter(|again| again.score >= fit.score) else { break };
+            // When the typeface is surely the row's own, what is drawn is the better one of two that look much the same.
+            let enough = if fit.score >= CLOSE { SURELY } else { fit.score };
+            let Some(again) = again.filter(|again| again.score >= enough) else { break };
             let gain = again.score - fit.score;
             let print = RowPrint { told: Some((sketch, colours)), fit: Some(again), ..now.print.clone() };
             better = Some(Found { lifted, mix: Some(mix), seen, print });
