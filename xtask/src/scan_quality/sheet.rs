@@ -155,11 +155,11 @@ impl Row {
         Ok(out)
     }
 
-    /// How much the row falls: degrees, clockwise. `None` for one that runs round.
+    /// How much the row's letters are turned: degrees, clockwise. `None` for one that runs round.
     pub fn falls(&self) -> Option<f64> {
         match self.way {
             Way::Straight(falls) => Some(falls),
-            Way::Stacked => Some(90.0),
+            Way::Stacked => Some(0.0),
             Way::Round(_) => None,
         }
     }

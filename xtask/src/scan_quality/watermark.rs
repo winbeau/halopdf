@@ -84,6 +84,8 @@ impl Case {
 struct Truth {
     kind: Kind,
     falls: Option<f64>,
+    /// Its characters stand upright, one under the other.
+    column: bool,
     letters: Vec<Letter>,
     block: Option<usize>,
 }
@@ -100,7 +102,7 @@ impl Truth {
 
     /// Which part of the report it is in: level rows, turned ones, those that run round.
     fn part(&self) -> usize {
-        self.falls.map_or(2, |falls| usize::from(falls.abs() > LEVEL))
+        self.falls.map_or(2, |falls| usize::from(self.column || falls.abs() > LEVEL))
     }
 }
 
@@ -445,7 +447,13 @@ impl Bench {
         let index: Vec<usize> = (0..texts.len()).filter(|i| case.asks_for(&sheet.rows[*i], &texts[*i])).collect();
         let truth = |i: &usize| {
             let row = &sheet.rows[*i];
-            Truth { kind: row.kind, falls: row.falls().map(|falls| falls + sheet.turned), letters: texts[*i].clone(), block: None }
+            Truth {
+                kind: row.kind,
+                falls: row.falls().map(|falls| falls + sheet.turned),
+                column: row.way == Way::Stacked,
+                letters: texts[*i].clone(),
+                block: None,
+            }
         };
         let mut rows: Vec<Truth> = index.iter().map(truth).collect();
         let picture = case.page(sheet, &sheet.rows)?;
