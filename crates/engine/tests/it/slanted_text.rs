@@ -199,7 +199,33 @@ fn a_slanted_draft_over_other_text_says_so() {
         assert!(says_so(100.0, 5.0, longer), "{angle}");
         assert!(!says_so(100.0, 60.0, longer), "{angle}: it goes on beside the other");
         assert!(!says_so(30.0, 0.0, longer), "{angle}: it lies over it already");
-        // The upright boxes round the two met before.
-        assert!(says_so(86.0, 5.0, longer), "{angle}: right behind it");
     }
+}
+
+/// Whether a draft `text` of the slanted row of a page that draws `content` is told to run over other text.
+fn runs_over(content: &str, text: &str) -> bool {
+    let (s, id) = open(holding(content, 0));
+    s.get(id).unwrap().text_edit_layout(0, with(&s, id, "slant").0, text, &BlockStyle::default()).unwrap().over_text
+}
+
+/// So it is told where the upright boxes round the two met before.
+#[test]
+fn a_slanted_draft_over_a_long_row_says_so() {
+    for angle in [35.0, 60.0] {
+        let (sin, cos) = f64::to_radians(angle).sin_cos();
+        let (x, y, row) = (112.0 * cos, 96.0 + 112.0 * sin, "I".repeat(60));
+        let content = format!(
+            "BT /F1 12 Tf {cos:.6} {sin:.6} {:.6} {cos:.6} 100 100 Tm (Along the slant) Tj ET\nBT /F1 12 Tf {x:.4} {y:.4} Td ({row}) Tj ET",
+            -sin
+        );
+        assert!(!runs_over(&content, "Along the slants"), "{angle}: it ends before the row");
+        assert!(runs_over(&content, "Along the slant and on"), "{angle}");
+    }
+}
+
+/// And where the other's letters are so large that only a small part of them is run over.
+#[test]
+fn a_slanted_draft_over_the_foot_of_large_letters_says_so() {
+    let content = "BT /F1 12 Tf 0 1 -1 0 300 100 Tm (Along the slant) Tj ET\nBT /F1 54 Tf 280 202 Td (III) Tj ET";
+    assert!(!runs_over(content, "Along the slants") && runs_over(content, "Along the slant and"));
 }

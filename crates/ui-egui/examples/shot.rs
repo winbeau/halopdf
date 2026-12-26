@@ -11,7 +11,7 @@
 //! (`--select "a word" --press Bold`), as often and in
 //! the order they are given. In the same order, `--drag <x>,<y>,<x>,<y>` drags from one place of the first page to another,
 //! `--type <text>` types, `--key left` presses an arrow key or `enter`, `escape` or `tab` (`done` leaves the text with ⌘Enter), `--then <command>` runs a command,
-//! `--rest <x>,<y>` rests the pointer on a place of the first page,
+//! `--rest <x>,<y>` rests the pointer on a place of the first page, `--wait <seconds>` waits for work in the background,
 //! `--fill <name>=<text>` types over what a box of the dialog in front has, `--choose <name>=<option>` picks from a list of
 //! it, `--check <name>` presses a check box of it, `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
 //! puts a family among the recent ones. `--pull <x>,<y>,<x>,<y>` drags from one place of the window to another first. `--width N` downscales the image to N pixels wide (README screenshots). Any other
@@ -185,7 +185,8 @@ fn main() -> Result<(), String> {
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
             Some(
-                step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check" | "rest"),
+                step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check" | "rest"
+                | "wait"),
             ) => steps.push((step.to_owned(), args.next().unwrap_or_default())),
             Some("font") => fonts.push(args.next().unwrap_or_default()),
             Some("click") => {
@@ -298,6 +299,12 @@ fn main() -> Result<(), String> {
     for (step, what) in &steps {
         if step == "drag" || step == "pull" {
             drag(&mut harness, step, what)?;
+        } else if step == "wait" {
+            let until = Instant::now() + Duration::from_secs_f32(what.parse().map_err(|_| "bad --wait")?);
+            while Instant::now() < until {
+                harness.run_steps(1);
+                std::thread::sleep(Duration::from_millis(30));
+            }
         } else if step == "rest" {
             let (x, y) = what.split_once(',').ok_or("--rest x,y")?;
             let at = egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?);

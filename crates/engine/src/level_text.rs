@@ -191,8 +191,9 @@ impl Level {
             return false;
         };
         let (was, now) = (Tilted::level_up(layout.source_rect), Tilted::level_up(now));
-        // By more than the little that rows set close do.
-        let letters = |line: &TextLine| line.tilted().grown(-1.0, -0.35 * line.tilted().size[1]);
+        // By more than the little that rows set close do, which is little of the smaller of the two.
+        let row = own.lines.iter().filter_map(|i| lines.get(*i)).map(|line| line.tilted().size[1]).fold(f64::INFINITY, f64::min);
+        let letters = |line: &TextLine| line.tilted().grown(-1.0, -0.35 * line.tilted().size[1].min(row));
         let others = lines.iter().enumerate().filter(|(i, line)| !own.lines.contains(i) && !line.text.trim().is_empty());
         let others: Vec<Tilted> = others.map(|(_, line)| letters(line)).filter(|other| other.size[0] > 0.0).collect();
         !others.iter().any(|other| was.overlaps(other)) && others.iter().any(|other| now.overlaps(other))
