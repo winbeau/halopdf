@@ -16,6 +16,8 @@ pub struct Scene<'a> {
     pub alike: Vec<Cover>,
     /// The row lies under the ink that crosses it, which hides it.
     pub beneath: bool,
+    /// The page is a scan, a file of whose pixels no two are the same all over.
+    pub scanned: bool,
 }
 
 /// The page before and after, as it should be, that on another sheet of the paper, and as it should be without the row and
@@ -48,7 +50,7 @@ pub struct Closely {
 
 /// More than this a pixel is off by itself (levels).
 const NOTICED: i32 = 3;
-/// Two files of one page differ by this much where nothing changed: they were compressed apart (levels).
+/// Two scans of one page differ by this much where nothing changed: they were compressed apart (levels).
 const COMPRESSED: i32 = 6;
 /// Fewer pixels than this say nothing about a colour.
 const TELLING: usize = 40;
@@ -100,13 +102,16 @@ impl Scene<'_> {
         out.pale = count(gone.iter().map(|i| by(i).into_iter().max().unwrap_or(0)), level);
         out.tint = count(gone.iter().map(|i| tinted(by(i))), colour);
         out.places = places(gone.iter().filter(|i| darker(i) > level || tinted(by(i)) > colour).map(|i| [i % w, i / w]));
-        let above = |i: &&usize| {
-            let (x, y) = self.point(**i, w);
-            let still = most(off(want.px[**i], was.px[**i])) <= COMPRESSED;
+        // Ink that hides the row may not change at all; where other ink meets it, no more than the page as it should be says.
+        let still = if self.scanned { COMPRESSED } else { 0 };
+        let above = |i: &usize| {
+            let (x, y) = self.point(*i, w);
+            let changed = most(off(after.px[*i], was.px[*i]));
             let hidden = self.beneath && self.crossers.iter().any(|c| c.least(x, y, reach) > 0.98);
-            hidden || still && self.crossers.iter().any(|c| c.at(x, y) > 0.5)
+            let meets = || self.crossers.iter().any(|c| c.at(x, y) > 0.5) && most(off(want.px[*i], was.px[*i])) <= still;
+            if hidden || changed > 2 * still && meets() { changed } else { 0 }
         };
-        out.above = count(whole.iter().filter(above).map(|i| most(off(after.px[*i], was.px[*i]))), 0);
+        out.above = count(whole.iter().map(above), 0);
         out.tone = self.tone(views, whole);
         out
     }
@@ -201,7 +206,15 @@ mod tests {
         let (was, want) = (page(20.0, 80.0), page(20.0, 120.0));
         let under = Sheet { shapes: vec![(text, Kind::Body, [20; 3])], ..sheet.clone() }.scanned(&[]).unwrap();
         let [before, now, like] = [bar(20.0, 80.0), bar(20.0, 120.0), bar(150.0, 190.0)].map(|b| sheet.shape(b));
-        let scene = Scene { sheet: &sheet, before, now: now.clone(), crossers: vec![sheet.shape(text)], alike: vec![now, like], beneath: true };
+        let scene = Scene {
+            sheet: &sheet,
+            before,
+            now: now.clone(),
+            crossers: vec![sheet.shape(text)],
+            alike: vec![now, like],
+            beneath: true,
+            scanned: true,
+        };
         let whole: Vec<usize> = (0..200 * 100).filter(|i| i % 200 < 140).collect();
         scene.look(&Views { was: &was, after, want: &want, again: &want, under: &under }, &whole)
     }
@@ -236,7 +249,7 @@ mod tests {
         [(100, 48), (101, 48), (102, 49)].iter().for_each(|(x, y)| after.px[y * 200 + x] = [200; 3]);
         after.px[52 * 200 + 110] = [240, 240, 180];
         let [before, now] = [bar(20.0, 120.0), bar(20.0, 80.0)].map(|b| sheet.shape(b));
-        let scene = Scene { sheet: &sheet, before, now, crossers: Vec::new(), alike: Vec::new(), beneath: false };
+        let scene = Scene { sheet: &sheet, before, now, crossers: Vec::new(), alike: Vec::new(), beneath: false, scanned: true };
         let whole: Vec<usize> = (0..200 * 100).collect();
         let close = scene.look(&Views { was: &was, after: &after, want: &want, again: &want, under: &want }, &whole);
         assert_eq!((close.left.0, close.tint, close.pale), (4, (1, 60), (0, 0)), "{close:?}");
