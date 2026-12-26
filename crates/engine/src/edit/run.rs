@@ -837,8 +837,13 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         }
         Edit::RedrawScannedText { page, block, words, patch } => {
             let content = crate::ocr::layer::content(doc, *page, words)?;
+            let before = halopdf_edit::text::ocr_words(doc, *page, *block)?;
             halopdf_edit::text::replace_ocr_block(doc, *page, *block, &content)?;
             halopdf_edit::text::lay_scan_patch(doc, *page, (patch.width, patch.height), &patch.rgb, patch.matrix)?;
+            if let Some(before) = before {
+                let text: String = words.iter().map(|w| w.text.as_str()).collect();
+                halopdf_edit::text::keep_scan_origin(doc, *page, before, &text, cx.date.as_deref())?;
+            }
         }
         Edit::PaintText { place, paint } => {
             let done = crate::level_text::change(doc, (place.page, place.block), |doc, block, _| {
@@ -960,6 +965,11 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
                     .filter(|m| pages.as_ref().is_none_or(|p| p.contains(&m.page)))
                     .filter_map(|m| model.get(m.page).map(|p| (p.obj, m))),
             );
+            // What a changed line of a scan said before must not outlast the scan that shows it.
+            let count = model.len();
+            for page in pages.clone().unwrap_or_else(|| (0..count).collect()) {
+                halopdf_edit::text::forget_scan_origins(doc, page)?;
+            }
             let report = halopdf_redact::apply(doc, pages.as_deref())?;
             cx.redaction_overlays.extend(report.overlays);
             cx.redaction_elsewhere = Some(report.still_holding);

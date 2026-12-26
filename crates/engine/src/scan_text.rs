@@ -59,6 +59,8 @@ const SPACE: f64 = 0.25;
 /// A copied letter may be this far (pixels) from where the new text wants it; a drawn one is
 /// exactly there.
 const MAX_SLIP: f64 = 0.35;
+/// The same where a drawn one is as good.
+const EXACT_SLIP: f64 = 0.12;
 
 /// A picture that goes over part of a page: its pixels, and where on the page (user space) its
 /// bottom-left corner and its bottom and left edges are, as a transformation matrix.
@@ -612,6 +614,11 @@ const MAX_SLOPE: f64 = 0.015;
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
 fn slope(ink: &Field, line: [f64; 4], step: f64) -> f64 {
+    slope_between(ink, line, step, false)
+}
+
+/// [`slope`]; with `between`, to a part of a step.
+fn slope_between(ink: &Field, line: [f64; 4], step: f64, between: bool) -> f64 {
     let pixels = |from: f64, to: f64, max: usize| from.floor().clamp(0.0, max as f64) as usize..to.ceil().clamp(0.0, max as f64) as usize;
     let (x, y) = (pixels(line[0], line[2], ink.w), pixels(line[1], line[3], ink.h));
     let (wide, high) = (x.len() as f64, y.len() as f64);
@@ -639,7 +646,15 @@ fn slope(ink: &Field, line: [f64; 4], step: f64) -> f64 {
     let steps = (-STEEPEST as i32..=STEEPEST as i32).map(f64::from);
     let best = steps.map(|steps| (steps, gathered(steps))).max_by(|a, b| a.1.total_cmp(&b.1));
     let Some((steps, sharp)) = best else { return 0.0 };
-    let slope = steps * step;
+    let mut slope = steps * step;
+    if between {
+        // The top of the curve through it and the ones beside it.
+        let (before, after) = (gathered(steps - 1.0), gathered(steps + 1.0));
+        let bend = before - 2.0 * sharp + after;
+        if bend < 0.0 {
+            slope += step * (0.5 * (before - after) / bend).clamp(-0.5, 0.5);
+        }
+    }
     // The box is as much higher than the line as this climbs. In a few letters their shapes alone may seem to climb.
     let own = high - slope.abs() * wide;
     let clearly = match () {
@@ -839,7 +854,7 @@ impl ScanText {
         let mut picture = turn.strip(&scan, own.size);
         // The ink says more exactly how the line runs than its text layer does.
         let rows_on = |own: &Strip| Lies { corner, turn: Some(own.turn(corner)), wide: own.size.0, scale }.rows(&marks.rows);
-        let falls = fall(&picture, &own.rows, SLOPE_STEP, &rows_on(&own));
+        let falls = fall(&picture, &own.rows, SLOPE_STEP, &rows_on(&own), false);
         let quarter = along[0] == 0.0 || along[1] == 0.0;
         if falls.abs() > MAX_SLOPE || !quarter {
             along = strip::turned(along, falls);
@@ -847,7 +862,7 @@ impl ScanText {
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
                 picture = own.turn(corner).strip(&scan, own.size);
             }
-            let falls = fall(&picture, &own.rows, FINE_STEP, &rows_on(&own));
+            let falls = fall(&picture, &own.rows, FINE_STEP, &rows_on(&own), true);
             if falls != 0.0 {
                 along = strip::turned(along, falls);
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
@@ -909,7 +924,7 @@ impl ScanText {
         // Nearly level, it shows more exactly how far from level it was.
         let (turn, rows, page) = level(slope);
         let others = Lies { corner, turn: Some(turn), wide: page.w, scale }.rows(&around.1.rows);
-        let slope = slope + fall(&page, &rows, FINE_STEP, &others);
+        let slope = slope + fall(&page, &rows, FINE_STEP, &others, false);
         let (turn, rows, page) = level(slope);
         Self::of_picture(info.clone(), scale, corner, Some(Askew { turn, scan: Scan::of(&scan) }), page, &rows, around).ok().flatten()
     }
@@ -1254,8 +1269,11 @@ impl ScanText {
             .filter_map(|o| o.letter.as_ref())
             .filter(|l| l.c == c && (l.clean || glyph.is_none()));
         let best = copies.min_by(|a, b| slip(a).total_cmp(&slip(b)));
+        // Among other ink, and on a line turned level, a letter in the line's own typeface is drawn as well as it is copied, and
+        // just where it belongs.
+        let most = if self.is_plain() || !row.own_face { MAX_SLIP.max(0.02 * row.em.across) } else { EXACT_SLIP };
         if let Some(letter) = best
-            && (slip(letter) <= MAX_SLIP.max(0.02 * row.em.across) || glyph.is_none() || row.foreign())
+            && (slip(letter) <= most || glyph.is_none() || row.foreign())
         {
             place(letter, put);
             return Some(());
@@ -1585,13 +1603,13 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 }
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
-fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted]) -> f64 {
+fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted], between: bool) -> f64 {
     let around = Around { rows: others.to_vec(), elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));
     let lifted = long.and_then(|row| Some((slant::around(row), lifted(page, row, FAINT_CONTRAST, &around)?)));
-    lifted.map_or(0.0, |(long, (_, lifted, _))| slope(&lifted.ink, long, step))
+    lifted.map_or(0.0, |(long, (_, lifted, _))| slope_between(&lifted.ink, long, step, between))
 }
 
 /// Where a row's characters start and end across.
