@@ -302,9 +302,8 @@ fn tallies(rows: &[Truth], measured: &[Tally]) -> [Tally; 3] {
 fn surplus(sheet: &Sheet, read: &Read, rows: &[Truth], letters: &[Vec<Letter>]) -> Result<(usize, usize)> {
     let mut cut_off = Vec::new();
     for (row, whole) in sheet.rows.iter().zip(letters) {
-        let on_page = |l: &Letter| l.middle()[0] > 0.0 && l.middle()[1] > 0.0;
         if row.falls().is_none() || rows.iter().all(|r| r.letters.first().map(|l| l.corners) != whole.first().map(|l| l.corners)) {
-            cut_off.extend(sheet.placed(row)?.into_iter().map(|(l, _)| l).filter(on_page));
+            cut_off.extend(sheet.placed(row)?.into_iter().map(|(l, _)| l));
         }
     }
     let (mut broken, mut strange) = (0, 0);
@@ -452,7 +451,8 @@ fn change(read: &Recognized, plain: &mut bool) -> Result<Made> {
     let (mut session, id) = open(&read.bytes)?;
     let mut times = Times::default();
     let start = Instant::now();
-    if let Some(job) = session.get(id).and_then(|doc| doc.scan_text_job(0, read.block)) {
+    let scanned = |doc: &&halopdf_engine::Document| doc.text_blocks(0).get(read.block).is_some_and(|b| b.invisible);
+    if let Some(job) = session.get(id).filter(scanned).and_then(|doc| doc.scan_text_job(0, read.block)) {
         // Drafts can be set as soon as the row itself is read.
         let mut first = None;
         let reading = job(&mut |_| first = first.or(Some(start.elapsed())));
@@ -716,6 +716,7 @@ impl Bench {
             crossers: sheet.rows.iter().filter(|r| crosses(r.kind)).map(|r| sheet.cover(r)).chain(shapes).collect::<Result<_>>()?,
             alike: other.iter().filter(alike).map(|r| sheet.cover(r)).collect::<Result<_>>()?,
             beneath: own.kind == Kind::Mark && !sheet.over,
+            scanned: typed.is_none(),
         };
         let times = sheet.grown.unwrap_or(1.0);
         let crossed = |i: usize| {
@@ -817,7 +818,18 @@ impl Bench {
         let (was, after) = (shown(bytes, case.ppi)?, shown(&session.save_bytes(id)?, case.ppi)?);
         let apart = |a: &Page| a.px.iter().zip(&want.px).map(|(a, b)| by_colour(*a, *b)).filter(|d| *d > 40.0).sum::<f64>();
         let error = apart(&after) / apart(&was).max(1e-9);
-        writeln!(told, "  replace all {old} → {new}: {replaced} replaced, {skipped} skipped of {copies} copies, error {error:.3}, {took:.2} s")?;
+        let why: Vec<String> = plan
+            .skipped
+            .iter()
+            .filter(|(_, n)| **n > 0)
+            .map(|(why, n)| format!("{n} {}", why.wording()))
+            .chain(plan.refusals.first().cloned())
+            .collect();
+        writeln!(
+            told,
+            "  replace all {old} → {new}: {replaced} of {copies} copies replaced, {skipped} skipped, error {error:.3}, {took:.2} s  {}",
+            why.join("; ")
+        )?;
         Ok(())
     }
 
