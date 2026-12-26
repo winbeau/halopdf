@@ -48,6 +48,17 @@ fn tangle(whose: &[u8], w: usize) -> usize {
     whose.chunks_exact(w).map(|row| between(row, 0, long)).sum()
 }
 
+/// Which sheet most of the ink in `at` is on.
+fn sheet_of(inks: &Layers, at: &RotatedRect) -> Option<usize> {
+    let mut counts = vec![0u32; inks.images.len()];
+    for own in inks.pixels(at).map(|i| usize::from(inks.whose[i])) {
+        if let Some(n) = counts.get_mut(own) {
+            *n += 1;
+        }
+    }
+    (0..counts.len()).max_by_key(|own| counts[*own]).filter(|own| counts[*own] > 0)
+}
+
 /// Whether other ink crosses the line of sheet `own` in `at`.
 fn crossed(inks: &Layers, at: &RotatedRect, own: usize) -> bool {
     let (w, high) = (inks.width, at.height().min(at.width()));
@@ -171,8 +182,7 @@ impl PpOcr {
         let mut lines = Vec::with_capacity(found.len());
         for (at, laid) in found.iter().zip(directions::settled(image, found)) {
             let Some(line) = self.line(image, at, laid, &mut ends)? else { continue };
-            let count = |own: usize| inks.pixels(&line.at).filter(|i| usize::from(inks.whose[*i]) == own).count();
-            let own = (0..inks.images.len()).max_by_key(|own| count(*own)).filter(|own| line.chars.len() > 2 && crossed(inks, &line.at, *own));
+            let own = sheet_of(inks, &line.at).filter(|own| line.chars.len() > 2 && crossed(inks, &line.at, *own));
             let clearer = own.map(|own| self.line(&inks.images[own], at, laid, &mut ends)).transpose()?.flatten();
             // Where a stroke stood between two words they may have been read as one.
             let as_good = |again: &ReadLine| again.sure > line.sure - 0.5 && again.chars.len() >= line.chars.len();
@@ -214,8 +224,9 @@ impl PpOcr {
             if 4 * ink.iter().filter(known).count() > 3 * ink.len() {
                 continue;
             }
-            let Some(line) = self.line(&inks.images[own], at, laid, ends)?.filter(|l| l.sure > CLEAR && l.chars.len() > 2) else { continue };
-            let piece = |other: &ReadLine| directions::covered(&other.at, std::iter::once(at)) > 0.6;
+            let clear = |line: &ReadLine| line.sure > CLEAR && line.chars.len() > 2 || line.sure > 95.0 && line.chars.len() == 2;
+            let Some(line) = self.line(&inks.images[own], at, laid, ends)?.filter(clear) else { continue };
+            let piece = |other: &ReadLine| directions::covered(&other.at, std::iter::once(at)) > 0.6 && sheet_of(inks, &other.at) == Some(own);
             if said(&line) > lines.iter().filter(|other| piece(other)).map(said).sum() {
                 lines.retain(|other| !piece(other));
                 lines.push(line);
@@ -379,6 +390,17 @@ mod tests {
         let texts: Vec<String> = lines.iter().map(Line::text).collect();
         assert_eq!(texts, [&TEXT[..], &["DRAFT"]].concat());
         assert!((falls(&lines[5].words[0]) + 30.0).abs() < 1.0, "{:?}", lines[5]);
+    }
+
+    /// A watermark may be as level as the text it crosses.
+    #[test]
+    fn a_level_watermark_is_read_beside_its_text() {
+        let mut page = page();
+        let mark = page.set("DRAFT", [180.0, 440.0], 0.0, 250.0, [176, 176, 182], 1.0);
+        let lines = read(&page);
+        let texts: Vec<String> = lines.iter().map(Line::text).filter(|text| text != "DRAFT").collect();
+        assert_eq!(texts, TEXT);
+        assert!(lines.iter().any(|line| line.text() == "DRAFT" && lies(line, &mark)), "{lines:?}");
     }
 
     /// A page scanned so finely that it is taken apart at half its size has its words where they are.
