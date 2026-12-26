@@ -555,8 +555,9 @@ mod tests {
         let whole = Sheet { rows: vec![mark, text], ..sheet() };
         let worn = Sheet { worn: 0.9, ..whole.clone() };
         let [a, b] = [&whole, &worn].map(|sheet| sheet.scanned(&sheet.rows).unwrap());
+        // How much ink there is beside the paper, which is 240.
         let paler = |rows: std::ops::Range<usize>| {
-            let of = |page: &Page| page.px[rows.start * 400..rows.end * 400].iter().map(|p| 255 - usize::from(p[0])).sum::<usize>();
+            let of = |page: &Page| page.px[rows.start * 400..rows.end * 400].iter().map(|p| usize::from(240u8.saturating_sub(p[0]))).sum::<usize>();
             of(&b) as f64 / of(&a) as f64
         };
         assert!((0.3..0.8).contains(&paler(0..130)), "{}", paler(0..130));
