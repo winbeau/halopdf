@@ -2086,11 +2086,13 @@ impl Found {
     /// The row with its ink told from the others' by how it is drawn. Only a typeface that is the row's own says so: strokes of one
     /// that is merely like it leave a rim of the old letters.
     fn told_better(self, layers: &Layers, row: &BoxedRow) -> Found {
+        // Worn marks are what most of the rows of a page are where there are any, and hardly ever is their typeface here.
+        let (nearly, least) = if layers.mixed { (GOOD, CROSSED) } else { (NEARLY, GOOD) };
         let mut better: Option<Found> = None;
         let mut lens: Option<Lens> = None;
         for _ in 0..2 {
             let now = better.as_ref().unwrap_or(&self);
-            let (Some(fit), Some(mix)) = (now.print.fit.as_ref().filter(|fit| fit.score >= NEARLY), &now.mix) else { break };
+            let (Some(fit), Some(mix)) = (now.print.fit.as_ref().filter(|fit| fit.score >= nearly), &now.mix) else { break };
             let (set, look) = by_face(&now.lifted, &now.seen.0, fit, true, None, lens.as_ref());
             let Some(sketch) = set.sketch() else { break };
             let colours = mix.colours().clone();
@@ -2109,7 +2111,7 @@ impl Found {
                 break;
             }
         }
-        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= if layers.mixed { CROSSED } else { GOOD })).unwrap_or(self)
+        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= least)).unwrap_or(self)
     }
 }
 

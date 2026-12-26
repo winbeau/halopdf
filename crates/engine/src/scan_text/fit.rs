@@ -59,7 +59,7 @@ const COMPARE_HEIGHT: f64 = 24.0;
 const LARGEST: f64 = 200.0;
 /// The same for a line that other ink crosses and whose typeface isn't here: that of the closest one only says about how large it is.
 const ROUGHLY: f64 = 36.0;
-const NOT_ITS_OWN: f64 = 0.7;
+const NOT_ITS_OWN: f64 = 0.8;
 /// The characters a first comparison looks at.
 const FIRST_CHARS: usize = 28;
 /// How many faces are fitted at all, and how many closely.
