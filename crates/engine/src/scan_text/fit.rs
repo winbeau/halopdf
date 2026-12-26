@@ -57,6 +57,9 @@ pub(super) const CLOSE: f64 = 0.98;
 const COMPARE_HEIGHT: f64 = 24.0;
 /// The highest a line's letters are compared at (pixels).
 const LARGEST: f64 = 200.0;
+/// The same for a line that other ink crosses and whose typeface isn't here: that of the closest one only says about how large it is.
+const ROUGHLY: f64 = 36.0;
+const NOT_ITS_OWN: f64 = 0.8;
 /// The characters a first comparison looks at.
 const FIRST_CHARS: usize = 28;
 /// How many faces are fitted at all, and how many closely.
@@ -586,7 +589,7 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
         });
         tried.into_iter().max_by(|a, b| standing(a.1, a.2).total_cmp(&standing(b.1, b.2)))
     });
-    let (face, setting, _) = match known {
+    let (face, setting, score) = match known {
         Some(known) => known,
         None if among == Among::This => return None,
         None => {
@@ -671,12 +674,13 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
             }
         }
     };
-    settle(line, face, (setting, shrink), None, specks)
+    let largest = if specks && score < NOT_ITS_OWN { ROUGHLY } else { LARGEST };
+    settle(line, face, (setting, shrink), None, (specks, largest))
 }
 
 /// [`fit`] again after the line's ink was told better from what crosses it: `was` is what it gave before.
 pub(super) fn again(line: &Line, was: &Fit) -> Option<Fit> {
-    settle(line, was.face.clone(), (was.setting, 1), Some(was.weight), true)
+    settle(line, was.face.clone(), (was.setting, 1), Some(was.weight), (true, LARGEST))
 }
 
 /// How much `line` still falls, down to across, by how far up or down each of its letters is from where `fit` has it. `None` when
@@ -740,9 +744,9 @@ fn agreeing(samples: &[Sample], shapes: &[Shape]) -> Option<(Vec<Sample>, f64)> 
 
 /// The fit at the line's full size, with each word and character where the scan has it. `s` is about how it is set at
 /// 1/`shrink` of its size; when `near` is given just about so, and its letters are as much thicker than the face.
-fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Option<Weight>, crossed: bool) -> Option<Fit> {
+fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Option<Weight>, (crossed, largest): (bool, f64)) -> Option<Fit> {
     // Letters as large as a hand are compared no finer than others are.
-    let coarse = ((line.bottom - line.top) / LARGEST).ceil().max(1.0) as usize;
+    let coarse = ((line.bottom - line.top) / largest).ceil().max(1.0) as usize;
     if coarse > 1 {
         let n = coarse as f64;
         let ink = line.ink.shrunk(coarse);
@@ -753,7 +757,7 @@ fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Opt
         let by = shrink as f64 / (coarse * shrink_small) as f64;
         let em = Em { across: s.em.across * by, down: s.em.down * by };
         let s = Setting { dx: s.dx * by, base: s.base * by, em, sigma: s.sigma.map(|v| v * by), track: s.track };
-        let found = settle(&small, face, (s, shrink_small), near, crossed)?;
+        let found = settle(&small, face, (s, shrink_small), near, (crossed, f64::MAX))?;
         let sigma = found.sigma.map(|v| ((v * v - 1.0 / 12.0).max(0.0) * n * n).max(0.04).sqrt());
         let em = Em { across: found.em.across * n, down: found.em.down * n };
         let setting =

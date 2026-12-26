@@ -2192,7 +2192,7 @@ fn tone(chars: &mut [Old], ink: &[Field; 3], all: &[[f32; 3]], from: f32) {
 /// The score from which the typeface of a line that other ink crosses is taken for its own.
 const CROSSED: f64 = 0.955;
 /// The score from which a line's typeface is thought to be the one, when other ink that crosses it is in the way yet.
-const NEARLY: f64 = 0.8;
+const NEARLY: f64 = 0.87;
 /// The score from which one that is like the line's, but not its own, says that its own may be among those seldom used.
 const LIKELY: f64 = 0.9;
 
