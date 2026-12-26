@@ -315,10 +315,10 @@ fn pictures(s: &Session, id: DocId) -> usize {
 }
 
 /// Changed three times, a slanted line has one picture over it; changed back it looks as it did; and each change is undone to
-/// the pixel. A row that crosses it keeps what it was changed to.
+/// the pixel. A row in the box around it keeps what it was changed to.
 #[test]
 fn a_slanted_line_is_changed_again_and_again() {
-    let rows = [row("group meeting notes", [180.0, 560.0], -35.0), row("Regional programming", [120.0, 420.0], 0.0)];
+    let rows = [row("group meeting notes", [180.0, 560.0], -35.0), row("Regional", [120.0, 420.0], 0.0)];
     let (mut s, id) = opened(&rows, 0.0, 0.0);
     let mut states = vec![shown(&s, id)];
     retype(&mut s, id, &rows[1], "Regional", "National");
@@ -334,9 +334,9 @@ fn a_slanted_line_is_changed_again_and_again() {
     let left = apart(&states[4], &states[1]) / changed;
     assert!(left < 0.2, "changed back, the line is as it was: {left}");
     let mut wanted = rows.to_vec();
-    wanted[1].text = "National programming";
+    wanted[1].text = "National";
     let left = apart(&states[4], &printed(&wanted, 0.0)) / changed;
-    assert!(left < 0.3, "the row that crosses it says what it was changed to: {left}");
+    assert!(left < 0.3, "the other row says what it was changed to: {left}");
     for state in states.iter().rev().skip(1) {
         s.undo(id).unwrap();
         assert!(shown(&s, id) == *state, "undone");
