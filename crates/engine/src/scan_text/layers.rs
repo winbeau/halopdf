@@ -100,6 +100,8 @@ struct Inks {
     centres: Vec<[f32; 3]>,
     own: Vec<bool>,
     over: Vec<bool>,
+    /// There is one ink, but another row in it crosses the line.
+    same: bool,
 }
 
 /// The two of `centres` that make up ink `k` where they lie on each other, when there are two: how much there is of each says so.
@@ -306,7 +308,9 @@ fn inks(
         let darker = if length(centres[i]) > length(centres[j]) { i } else { j };
         (own[k], over[k]) = (own[darker], over[darker]);
     }
-    (best > 0.35 && own.contains(&false)).then_some(Inks { own, over, centres })
+    // A row in the same ink that crosses the line is told from it by its letters, once these are known.
+    let same = !own.contains(&false) && crossing_rows.iter().any(|at| at.overlaps(&level));
+    (best > 0.35 && (same || own.contains(&false))).then_some(Inks { own, over, centres, same })
 }
 
 /// `core` and the soft edge around it, as far as the ink gets fainter, and no further than `reach` pixels; and what hangs
@@ -534,8 +538,8 @@ impl<'a> Layers<'a> {
             let all = (0..inks.centres.len()).filter(|k| of(*k)).map(|k| inks.centres[k]);
             all.max_by(|a, b| length(*a).total_cmp(&length(*b)))
         };
-        let light = strongest(&|k| !inks.own[k] && !inks.over[k]);
         let strong = strongest(&|k| inks.own[k])?;
+        let light = if inks.same { Some(strong) } else { strongest(&|k| !inks.own[k] && !inks.over[k]) };
         // The softest edges are of no sure colour: they go with what they are the edge of.
         let clear = |of: &[bool], least: f32| -> Vec<bool> {
             kind.iter().zip(&strength).map(|(k, v)| k.is_some_and(|k| of[k] && *v > least * length(inks.centres[k]))).collect()
