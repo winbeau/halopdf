@@ -223,14 +223,19 @@ fn blurred(samples: &[Sample], drawn: &[Option<Field>], sigma: Blur) -> f64 {
 struct Pair {
     samples: Arc<Vec<Sample>>,
     shapes: Arc<Vec<Shape>>,
+    /// Ink that was told from what crosses it isn't known well enough to say that it is much softer one way than the other.
+    crossed: bool,
 }
+
+/// How much softer such ink may be one way than the other (pixels).
+const MOST_UNEVEN: f64 = 0.3;
 
 /// The words of a [`Setting`] before they are blurred.
 type Sharp = Arc<Vec<Option<Field>>>;
 
 impl Pair {
-    fn new(samples: &[Sample], shapes: Vec<Shape>) -> Pair {
-        Pair { samples: Arc::new(samples.to_vec()), shapes: Arc::new(shapes) }
+    fn new(samples: &[Sample], shapes: Vec<Shape>, crossed: bool) -> Pair {
+        Pair { samples: Arc::new(samples.to_vec()), shapes: Arc::new(shapes), crossed }
     }
 
     /// How alike the scan and what each of `tries` gives are, with the words before they are blurred. `known`: these of a setting
@@ -238,7 +243,7 @@ impl Pair {
     fn scores(&self, tries: Vec<Setting>, known: Option<(Setting, &Sharp)>) -> Vec<Option<(f64, Sharp)>> {
         let tries: Vec<(Setting, Option<Sharp>)> =
             tries.into_iter().map(|s| (s, known.filter(|(of, _)| of.same_place(&s)).map(|(_, sharp)| sharp.clone()))).collect();
-        let Pair { samples, shapes } = self.clone();
+        let Pair { samples, shapes, .. } = self.clone();
         super::crew::each(tries, move |(s, sharp)| {
             let sharp = sharp.unwrap_or_else(|| Arc::new(drawn(&samples, &shapes, s)));
             (blurred(&samples, &sharp, s.sigma), sharp)
@@ -405,7 +410,11 @@ fn climb_by(pair: &Pair, mut s: Setting, steps: [f64; 4], rounds: usize, even: b
             let now = std::cell::RefCell::new((s, best, sharp.clone()));
             go_through(
                 tries.len(),
-                |k, direction| Some(tries.get(k)?(now.borrow().0, direction)),
+                |k, direction| {
+                    let next = tries.get(k)?(now.borrow().0, direction);
+                    let uneven = (next.sigma[0] - next.sigma[1]).abs() > MOST_UNEVEN && k == 2;
+                    (!pair.crossed || !uneven).then_some(next)
+                },
                 |tries| {
                     let (s, _, sharp) = now.borrow().clone();
                     pair.scores(tries.to_vec(), Some((s, &sharp)))
@@ -449,7 +458,7 @@ fn weigh(pair: &Pair, s: Setting, best: f64, near: Option<Weight>) -> (Weight, S
         };
         let score = |tries: &[Weight]| {
             let ((_, s, _), _) = now.get();
-            let Pair { samples, shapes } = pair.clone();
+            let Pair { samples, shapes, .. } = pair.clone();
             super::crew::each(tries.to_vec(), move |weight| {
                 let shapes: Vec<Shape> = shapes.iter().map(|shape| shape.thickened(weight)).collect();
                 let drawn = drawn(&samples, &shapes, s);
@@ -484,7 +493,7 @@ fn shapes(face: &Face, words: &[Word]) -> Option<Vec<Shape>> {
 }
 
 /// Run `work` on each of `items` on a few threads, keeping their order.
-fn spread<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Option<R> + Sync) -> Vec<R> {
+pub(super) fn spread<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Option<R> + Sync) -> Vec<R> {
     let threads = super::crew::threads();
     if threads < 2 || items.len() < 2 {
         return items.iter().filter_map(work).collect();
@@ -554,7 +563,7 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
     let specks = among != Among::All;
     let steps = [0.5, 0.5, 0.02, 0.35];
     let close = |samples: &[Sample], face: &Arc<Face>, start: Setting| -> Option<(Arc<Face>, Setting, f64)> {
-        let (s, score) = climb(&Pair::new(samples, shapes(face, line.words)?), start, steps, 4);
+        let (s, score) = climb(&Pair::new(samples, shapes(face, line.words)?, specks), start, steps, 4);
         Some((face.clone(), s, score))
     };
     let known = like.and_then(|like| {
@@ -589,7 +598,7 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
                 ranked.truncate(ENTRANTS);
                 let mut ranked = spread(&ranked, |(face, guess, _)| {
                     let (samples, shapes) = words(face, all)?;
-                    let (s, score) = climb(&Pair::new(&samples, shapes), *guess, [0.5, 0.5, 0.02, 0.4], 1);
+                    let (s, score) = climb(&Pair::new(&samples, shapes, specks), *guess, [0.5, 0.5, 0.02, 0.4], 1);
                     Some((face.clone(), s, score))
                 });
                 ranked.sort_by(best_first);
@@ -639,12 +648,30 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
             }
         }
     };
-    settle(line, face, (setting, shrink), None)
+    let fit = settle(line, face, (setting, shrink), None, specks)?;
+    Some(if fit.face.dress().hollow > 0.0 { outlined(line, fit) } else { fit })
+}
+
+/// `fit` with its outlines as thick as the line's are: that shows on all of the ink only.
+fn outlined(line: &Line, mut fit: Fit) -> Fit {
+    for by in [0.5, 0.25, 0.12] {
+        loop {
+            let dress = fit.face.dress();
+            let tries = [1.0 / (1.0 + by), 1.0 + by].map(|by| Dress { hollow: dress.hollow * by, ..dress });
+            let tries = tries.into_iter().filter(|dress| dress.hollow > 0.002).map(|dress| Fit { face: fit.face.dressed(dress), ..fit.clone() });
+            let better = tries.filter_map(|fit| again(line, &fit)).max_by(|a, b| a.score.total_cmp(&b.score));
+            match better.filter(|better| better.score > fit.score) {
+                Some(better) => fit = better,
+                None => break,
+            }
+        }
+    }
+    fit
 }
 
 /// [`fit`] again after the line's ink was told better from what crosses it: `was` is what it gave before.
 pub(super) fn again(line: &Line, was: &Fit) -> Option<Fit> {
-    settle(line, was.face.clone(), (was.setting, 1), Some(was.weight))
+    settle(line, was.face.clone(), (was.setting, 1), Some(was.weight), true)
 }
 
 /// The samples whose width says the same size as most of the line's do: a word misread, a letter
@@ -667,7 +694,7 @@ fn agreeing(samples: &[Sample], shapes: &[Shape]) -> Option<(Vec<Sample>, f64)> 
 
 /// The fit at the line's full size, with each word and character where the scan has it. `s` is about how it is set at
 /// 1/`shrink` of its size; when `near` is given just about so, and its letters are as much thicker than the face.
-fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Option<Weight>) -> Option<Fit> {
+fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Option<Weight>, crossed: bool) -> Option<Fit> {
     // Letters as large as a hand are compared no finer than others are.
     let coarse = ((line.bottom - line.top) / LARGEST).ceil().max(1.0) as usize;
     if coarse > 1 {
@@ -680,13 +707,21 @@ fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Opt
         let by = shrink as f64 / (coarse * shrink_small) as f64;
         let em = Em { across: s.em.across * by, down: s.em.down * by };
         let s = Setting { dx: s.dx * by, base: s.base * by, em, sigma: s.sigma.map(|v| v * by), track: s.track };
-        let found = settle(&small, face, (s, shrink_small), near)?;
+        let found = settle(&small, face, (s, shrink_small), near, crossed)?;
         let sigma = found.sigma.map(|v| ((v * v - 1.0 / 12.0).max(0.0) * n * n).max(0.04).sqrt());
         let em = Em { across: found.em.across * n, down: found.em.down * n };
         let setting = Setting { dx: found.setting.dx * n, base: found.setting.base * n, em, sigma: found.setting.sigma.map(|v| v * n), ..found.setting };
         let pens = found.pens.iter().map(|word| word.iter().map(|pen| pen.map(|v| v * n)).collect()).collect();
-        return Some(Fit { em, sigma, pens, setting, ..found });
+        let found = Fit { em, sigma, pens, setting, ..found };
+        // Then once more on all of the ink, close to that.
+        let exact = settle_whole(line, found.face.clone(), (found.setting, 1), Some(found.weight), crossed);
+        return Some(exact.filter(|exact| exact.score > found.score).unwrap_or(found));
     }
+    settle_whole(line, face, (s, shrink), near, crossed)
+}
+
+/// [`settle`] on all of the line's ink, however large it is.
+fn settle_whole(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Option<Weight>, crossed: bool) -> Option<Fit> {
     let n = shrink as f64;
     let shapes = shapes(&face, line.words)?;
     let samples = cut(line, 1);
@@ -698,7 +733,7 @@ fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Opt
         track: s.track,
     };
     let (steps, rounds) = if near.is_some() { ([0.2, 0.2, 0.002, 0.1], 2) } else { ([0.4, 0.4, 0.004, 0.3 * n], if shrink > 1 { 3 } else { 2 }) };
-    let mut pair = Pair::new(&samples, shapes.iter().map(|shape| near.map_or_else(|| shape.clone(), |weight| shape.thickened(weight))).collect());
+    let mut pair = Pair::new(&samples, shapes.iter().map(|shape| near.map_or_else(|| shape.clone(), |weight| shape.thickened(weight))).collect(), crossed);
     let (mut s, mut score) = climb(&pair, full, steps, rounds);
     if score < GOOD
         && let Some((kept, em)) = agreeing(&samples, &pair.shapes)
@@ -716,7 +751,7 @@ fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Opt
         }
     }
     let sound = pair.samples.clone();
-    let (weight, s, score) = weigh(&Pair { samples: pair.samples, shapes: Arc::new(shapes.clone()) }, s, score, near);
+    let (weight, s, score) = weigh(&Pair { shapes: Arc::new(shapes.clone()), ..pair }, s, score, near);
     let shapes: Vec<Shape> = shapes.iter().map(|shape| shape.thickened(weight)).collect();
     let words: Vec<(usize, &Shape)> = shapes.iter().enumerate().collect();
     let pens = spread(&words, |(index, shape)| {
@@ -985,7 +1020,7 @@ pub(super) fn guise(face: &Face, letters: &[Cut], em: Em, sigma: f64) -> Option<
         let sample = Sample { ink: cut.ink.clone(), x: 0.0, y: 0.0, centre: 0.5 * (left + right), width: right - left, word: 0 };
         let base = 0.5 * (top + bottom) + 0.5 * (shape.top + shape.bottom) * own.down;
         let start = Setting { dx: 0.0, base, em: own, sigma: [sigma; 2], track: 0.0 };
-        let pair = Pair::new(std::slice::from_ref(&sample), vec![shape]);
+        let pair = Pair::new(std::slice::from_ref(&sample), vec![shape], false);
         let (s, score) = climb(&pair, start, steps, 4);
         let shape = Arc::into_inner(pair.shapes)?.pop()?;
         // Thick strokes widen narrow letters more than high ones: that is weight, not size.

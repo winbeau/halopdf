@@ -53,13 +53,17 @@ pub(crate) struct Sight {
 const STEP: f32 = 1.75 / 255.0;
 
 impl Sight {
-    /// Of `page`; `None` when it is too large to be looked at whole, or can't be drawn.
+    /// Of `page`; `None` when it has no recognized text, is too large to be looked at whole, or can't be drawn.
     pub(super) fn of(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, scale: f64) -> Option<Sight> {
         let size = [info.width, info.height].map(|v| (f64::from(v) * scale).round());
         if size[0] * size[1] > MAX_PAGE {
             return None;
         }
-        let sight = Sight::with(scale, Arc::new(whole(cos, page, scale, size)?), rows(cos, info, page), Vec::new());
+        let rows = rows(cos, info, page);
+        if rows.is_empty() {
+            return None;
+        }
+        let sight = Sight::with(scale, Arc::new(whole(cos, page, scale, size)?), rows, Vec::new());
         let origins = halopdf_edit::text::scan_origins(cos, page);
         if origins.is_empty() && halopdf_edit::text::scan_origins_are_whole(cos, page) {
             // Nothing on it was changed yet.

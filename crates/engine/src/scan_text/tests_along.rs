@@ -541,9 +541,10 @@ fn a_mark_the_edge_of_the_page_cuts_stays_where_it_is() {
     assert!(error < 0.2, "{error}");
 }
 
-/// Read ahead, a phrase gives the same as when it is read only once it is opened, and one that is read twice.
+/// How a phrase is printed is kept: read again it gives the very same. Read ahead, when more is known of the rest of the page, it
+/// gives what nobody can tell from that.
 #[test]
-fn a_phrase_read_ahead_is_set_as_one_read_when_it_is_opened() {
+fn a_phrase_read_again_or_ahead_is_set_as_when_it_was_opened_first() {
     let mut rows = marked([0.72, 0.72, 0.74], Ink::Hides(1.0));
     rows.push(row("group meeting notes", [560.0, 130.0], 0.0));
     rows.push(row("Regional", [900.0, 600.0], 90.0));
@@ -556,7 +557,38 @@ fn a_phrase_read_ahead_is_set_as_one_read_when_it_is_opened() {
             let read = s.get(id).unwrap().scan_text_job(0, block).unwrap()(&mut |_| ());
             read.and_then(|read| read.compose(&text.replacen(from, to, 1))).unwrap_or_else(|| panic!("{from}"))
         };
-        let (now, ahead) = (set(&s, id), set(&ahead, id_ahead));
-        assert!(now == ahead, "{from}: {:?} for {:?}", ahead.rect, now.rect);
+        let (first, ahead) = (set(&s, id), set(&ahead, id_ahead));
+        assert!(first.patch.matrix == ahead.patch.matrix && first.chars.len() == ahead.chars.len(), "{from}");
+        let most = first.patch.rgb.iter().zip(ahead.patch.rgb.iter()).map(|(a, b)| a.abs_diff(*b)).max();
+        println!("{from}: {most:?} levels at most between read ahead and when opened");
+        assert!(most.is_some_and(|most| most <= 16), "{from}: {most:?}");
+        // Others are opened until it isn't kept any more.
+        for (index, says) in [(12, "活动"), (14, "上课"), (15, "课程"), (6, "仅供"), (7, "仅供")] {
+            let other = block(&s, id, says, &rows[index]).0;
+            let _ = s.get(id).unwrap().scan_text_job(0, other).unwrap()(&mut |_| ());
+        }
+        assert!(set(&s, id) == first, "{from}: read again");
     }
+}
+
+/// The text around a seal is on an arc, however level the box is that it was recognized in; a level or a leaning row isn't.
+#[test]
+fn a_row_on_an_arc_is_told_from_a_straight_one() {
+    let (w, h) = (400usize, 160usize);
+    let row = |down: &dyn Fn(f64) -> f64| {
+        let mut ink = super::pixels::Field::new(w, h);
+        for k in 0..10 {
+            let x = 30.0 + 36.0 * f64::from(k);
+            let top = 60.0 + down((x - 192.0) / 162.0);
+            for (dx, dy) in (0..24i64).flat_map(|dx| (0..28i64).map(move |dy| (dx, dy))).filter(|(dx, dy)| (dx * 5 + dy * 3 + i64::from(k)) % 7 < 3) {
+                ink.add(x as i64 - 12 + dx, top as i64 + dy, 1.0);
+            }
+        }
+        let word = super::fit::Word { chars: vec!['字'; 10], left: 18.0, right: 366.0, joined: false };
+        super::bent(&super::fit::Line { ink: &ink, words: &[word], top: 60.0, bottom: 88.0 })
+    };
+    assert!(!row(&|_| 0.0));
+    assert!(!row(&|x| 5.0 * x), "a row that falls a little");
+    assert!(row(&|x| 24.0 * x * x), "the lower half of a seal");
+    assert!(row(&|x| -24.0 * x * x), "the upper half");
 }

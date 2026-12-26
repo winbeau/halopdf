@@ -10,6 +10,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use halopdf_edit::text::{Anchor, PATCH_CELL, patch_parts};
+use halopdf_fonts::GlyphOutline;
 use halopdf_geom::Tilted;
 use halopdf_ocr::PlacedWord;
 use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage, Tile};
@@ -918,6 +919,7 @@ impl ScanText {
         }
         let block = block.unwrap_or(usize::MAX);
         let mut marks = repeats::marks(&all_rows, block, along);
+        let repeated = own.is_some_and(|own| marks.iter().flatten().any(|at| *at == all_rows[own].at));
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
         let rows_around: Vec<Tilted> = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
         let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
@@ -928,7 +930,9 @@ impl ScanText {
         let read = if level { Self::read_level(&marks, rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         layers::stage("rows");
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
-        let held = halopdf_edit::text::scanned_anchor(cos, page, block, slope).ok().flatten().unwrap_or(Anchor::Left);
+        // Copies of a mark are beside each other as rows of a text are, but no text is set by them.
+        let held = if repeated && !level { None } else { halopdf_edit::text::scanned_anchor(cos, page, block, slope).ok().flatten() };
+        let held = held.unwrap_or(Anchor::Left);
         if let Some(sight) = sight {
             // The next line of the page is likely set in it too.
             read.rows.iter().filter(|row| row.own_face).filter_map(|row| row.face.as_ref()).for_each(|face| sight.remember(face));
@@ -2155,13 +2159,15 @@ fn by_face(
     let glyph = |c: char| fit.face.glyph(c).map(|g| faces::thickened(&g, fit.weight));
     // A little softer than the scan, so the faint edges are shared out too.
     let soft = fit.sigma.map(|s| s + 0.5);
-    let stamps: Vec<Vec<faces::Stamp>> = words
-        .iter()
-        .zip(&fit.pens)
-        .map(|(word, pens)| {
-            word.chars.iter().zip(pens).map(|(c, pen)| glyph(*c).map_or_else(Default::default, |g| stamp(&g, fit.em, *pen, soft))).collect()
-        })
-        .collect();
+    // Its letters side by side: a large one takes a while to draw.
+    let all: Vec<(char, [f64; 2])> = words.iter().zip(&fit.pens).flat_map(|(word, pens)| word.chars.iter().copied().zip(pens.iter().copied())).collect();
+    let outlines: Vec<Option<GlyphOutline>> = fit::spread(&all, |(c, _)| Some(glyph(*c)));
+    let placed: Vec<(&GlyphOutline, [f64; 2])> = outlines.iter().zip(&all).filter_map(|(g, (_, pen))| Some((g.as_ref()?, *pen))).collect();
+    let mut soft_stamps =
+        fit::spread(&outlines.iter().zip(&all).collect::<Vec<_>>(), |(g, (_, pen))| Some(g.as_ref().map_or_else(Default::default, |g| stamp(g, fit.em, *pen, soft))))
+            .into_iter();
+    let stamps: Vec<Vec<faces::Stamp>> =
+        words.iter().zip(&fit.pens).map(|(word, pens)| soft_stamps.by_ref().take(word.chars.len().min(pens.len())).collect()).collect();
     let share = |word: usize, x: i64, y: i64| -> Vec<(usize, f32)> {
         let Some(stamps) = stamps.get(word) else { return Vec::new() };
         let parts: Vec<(usize, f32)> = stamps.iter().enumerate().map(|(k, s)| (k, s.ink.at(x - s.x, y - s.y))).filter(|(_, v)| *v > 1e-4).collect();
@@ -2183,17 +2189,17 @@ fn by_face(
     // The colour that, times the drawn ink, comes closest to the scan's.
     let mut lens = known.map_or_else(|| fit::lens(&lifted.taken, (w, h), words, fit, near), |(lens, _)| lens.clone());
     let measured = lens.clone();
-    let drawn = [0, 1, 2].map(|channel: usize| {
+    let drawn = fit::spread(&[0usize, 1, 2], |channel| {
         let mut drawn = Field::new(w, h);
-        for (c, pen) in words.iter().zip(&fit.pens).flat_map(|(word, pens)| word.chars.iter().zip(pens)) {
-            let Some(g) = glyph(*c) else { continue };
-            let s = lens.stamp(channel, &g, fit.em, *pen);
+        for (glyph, pen) in &placed {
+            let s = lens.stamp(*channel, glyph, fit.em, *pen);
             for (y, line) in s.ink.v.chunks(s.ink.w.max(1)).enumerate() {
                 line.iter().enumerate().for_each(|(x, v)| drawn.add(s.x + x as i64, s.y + y as i64, *v));
             }
         }
-        drawn
+        Some(drawn)
     });
+    let drawn: [Field; 3] = drawn.try_into().unwrap_or_else(|_| [0, 1, 2].map(|_: usize| Field::new(w, h)));
     let mut whole = Tone::default();
     for (i, taken) in lifted.taken.iter().enumerate() {
         whole.note(*taken, [0, 1, 2].map(|c: usize| drawn[c].v[i]));

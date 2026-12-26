@@ -90,7 +90,7 @@ impl Prints {
         let mut known = self.0.lock().unwrap_or_else(|e| e.into_inner());
         known.retain(|(own, _)| own != rows);
         if known.len() >= MOST {
-            known.remove(0);
+            drop(known.remove(0));
         }
         known.push((rows.to_vec(), print));
     }
