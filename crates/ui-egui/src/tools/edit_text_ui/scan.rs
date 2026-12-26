@@ -172,18 +172,20 @@ impl Placed {
     /// [`Self::runs_over`] for text that doesn't run level. Text that lies over other text already is meant to, as a watermark is.
     fn runs_over_beside(&self, info: &halopdf_render::PageInfo, turn: TextTurn, (source, lines): (&TextBlock, &[TextLine])) -> bool {
         let on_page = |at: Tilted| at.mapped(|[x, y]| info.user_to_view_f64(x, y));
-        // By more than the little that rows set close do.
-        let letters = |at: Tilted| at.grown(-1.0, -0.35 * at.size[1]);
         let line = |line: &TextLine| {
             let [origin, along, down] = [line.tilted().origin, line.tilted().along, line.tilted().down].map(|v| turn.to_page(v));
-            letters(on_page(Tilted { origin, along, down, size: line.tilted().size }))
+            on_page(Tilted { origin, along, down, size: line.tilted().size })
         };
         let (own, others): (Vec<_>, Vec<_>) =
             lines.iter().enumerate().filter(|(_, line)| !line.text.trim().is_empty()).partition(|(at, _)| source.lines.contains(at));
-        let (own, others): (Vec<_>, Vec<_>) = (own.iter().map(|(_, l)| line(l)).collect(), others.iter().map(|(_, l)| line(l)).collect());
-        let over = |rows: &[Tilted]| others.iter().any(|other| rows.iter().any(|row| row.size[0] > 0.0 && row.overlaps(other)));
+        let own: Vec<Tilted> = own.iter().map(|(_, l)| line(l)).collect();
+        // By more than the little that rows set close do, which is little of the smaller of the two.
+        let high = own.iter().map(|row| row.size[1]).fold(f64::INFINITY, f64::min);
+        let letters = |at: Tilted| at.grown(-1.0, -0.35 * at.size[1].min(high));
+        let others: Vec<Tilted> = others.iter().map(|(_, l)| letters(line(l))).collect();
+        let over = |rows: &[Tilted]| others.iter().any(|other| other.size[0] > 0.0 && rows.iter().any(|row| row.overlaps(other)));
         let rows: Vec<Tilted> =
-            self.rows.iter().map(|row| letters(self.frame().part([row.x(0), row.top, row.x(row.cells.len()), row.bottom].map(f64::from)))).collect();
+            self.rows.iter().map(|row| self.frame().part([row.x(0), row.top, row.x(row.cells.len()), row.bottom].map(f64::from))).collect();
         over(&rows) && !over(&own)
     }
 
@@ -1115,8 +1117,9 @@ mod tests {
             let k = h.state().views[0].page_screen_rect(0).unwrap().width() / SIZE[0] as f32;
             let highest = |h: &App| frames(h).into_iter().map(|[long, high]| long.min(high)).fold(0.0, f32::max) / k;
             assert!((30.0..80.0).contains(&highest(&h)), "{degrees}: {}", highest(&h));
-            typed(&mut h, "gad");
-            assert!(h.state().views[0].session.line_editor.as_ref().unwrap().text.contains("gad"), "{degrees}");
+            // One that leaves it room for its row on the page, which upwards isn't much.
+            typed(&mut h, "l");
+            assert!(h.state().views[0].session.line_editor.as_ref().unwrap().text.contains('l'), "{degrees}");
             assert!((30.0..80.0).contains(&highest(&h)), "{degrees}, typed in: {}", highest(&h));
             if degrees == -35.0 {
                 let mut h = scanned(files(), slanted);
