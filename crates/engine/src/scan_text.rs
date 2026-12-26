@@ -247,6 +247,16 @@ pub struct ScanText {
     stale: Option<Stale>,
 }
 
+/// Less than this share of the ink that another of the same letter has is a part of one.
+const IN_PART: f32 = 0.7;
+
+impl Letter {
+    /// How much ink it has.
+    fn amount(&self) -> f32 {
+        self.taken.iter().map(|taken| pixels::length(*taken)).sum()
+    }
+}
+
 /// A page scanned askew, or a part of one with a slanted line on it.
 #[derive(Clone, Debug)]
 struct Askew {
@@ -1609,7 +1619,12 @@ impl ScanText {
             .flat_map(|r| &r.chars)
             .filter_map(|o| o.letter.as_ref())
             .filter(|l| l.c == c && (l.clean || glyph.is_none()));
-        let best = copies.min_by(|a, b| slip(a).total_cmp(&slip(b)));
+        let copies: Vec<&Letter> = copies.collect();
+        let lent = || row.lent.iter().filter(|l| l.c == c);
+        // Where other ink crosses the row, a letter may be there in part only: another of the same has more ink then.
+        let most = copies.iter().copied().chain(lent()).map(Letter::amount).fold(0.0, f32::max);
+        let whole = |l: &&Letter| self.mixes.is_empty() || l.amount() >= IN_PART * most;
+        let best = copies.into_iter().filter(whole).min_by(|a, b| slip(a).total_cmp(&slip(b)));
         // Among other ink, and on a line turned level, a letter in the line's own typeface is drawn as well as it is copied, and
         // just where it belongs.
         let most = if self.is_plain() || !row.own_face { MAX_SLIP.max(0.02 * row.em.across) } else { EXACT_SLIP };
@@ -1619,7 +1634,7 @@ impl ScanText {
             place(letter, put);
             return Some(());
         }
-        if let Some(letter) = row.lent.iter().filter(|l| l.c == c).min_by(|a, b| slip(a).total_cmp(&slip(b))) {
+        if let Some(letter) = lent().filter(whole).min_by(|a, b| slip(a).total_cmp(&slip(b))) {
             place(letter, put);
             return Some(());
         }
@@ -2555,8 +2570,13 @@ fn by_reading(
                 (None, None) => word.left + k as f64 * typical,
             };
             // The thinnest ink near there is where one letter ends.
-            let from = (guess - 0.35 * typical).max(own.last().copied().unwrap_or_default() + 1.0);
-            let to = (guess + 0.35 * typical).min(word.right);
+            // Between two narrow ones among wider ones that is close by, or it would be the middle of a 0.
+            let reach = match (centre(k - 1), centre(k)) {
+                (Some(a), Some(b)) if crossed => (0.25 * (b - a)).clamp(1.0, 0.35 * typical.max(3.0)),
+                _ => 0.35 * typical,
+            };
+            let from = (guess - reach).max(own.last().copied().unwrap_or_default() + 1.0);
+            let to = (guess + reach).min(word.right);
             let cost = |x: usize| f64::from(amount.get(x).copied().unwrap_or(0.0)) + 0.4 * ((x as f64 + 0.5 - guess) / typical.max(1.0)).abs();
             let best = (from.max(0.0) as usize..=to.max(0.0) as usize).min_by(|a, b| cost(*a).total_cmp(&cost(*b)));
             own.push(best.map_or(guess, |x| x as f64 + 0.5));
