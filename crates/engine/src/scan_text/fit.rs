@@ -380,10 +380,20 @@ const DRESSES: [(Dress, Dress, Dress); 2] = [
     (Dress { leans: 0.0, hollow: 0.02 }, Dress { leans: 0.0, hollow: 0.008 }, Dress { leans: 0.0, hollow: 0.08 }),
 ];
 
+/// The faces a line's is looked for among.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Among {
+    /// Those there are.
+    All,
+    /// And these with their letters made to look otherwise, as those of a mark across a page often are.
+    Dressed,
+    /// The one it is thought to be, however close that is.
+    This,
+}
+
 /// The face, size and blur of `line`; the closest one when none is the line's own (see
-/// [`Fit::score`]). `like` is tried first, and taken when it is good: another line of the text. `leaning`: letters that a
-/// program made to lean are looked for too, as those of a mark across a page often are.
-pub(super) fn fit(line: &Line, like: Option<&Fit>, leaning: bool) -> Option<Fit> {
+/// [`Fit::score`]). `like` is tried first, and taken when it is good: that of another line of the text.
+pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option<Fit> {
     let text: String = line.words.iter().flat_map(|w| w.chars.iter()).collect();
     if text.is_empty() || line.bottom - line.top < 3.0 {
         return None;
@@ -419,11 +429,12 @@ pub(super) fn fit(line: &Line, like: Option<&Fit>, leaning: bool) -> Option<Fit>
         Some((face.clone(), s, score))
     };
     let known = like.and_then(|like| {
-        let shapes = shapes(&like.face, line.words)?;
-        close(&few, &like.face, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, _, score)| *score >= GOOD)
+        let shapes = shapes(like, line.words)?;
+        close(&few, like, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, _, score)| *score >= GOOD || among == Among::This)
     });
     let (face, setting, _) = match known {
         Some(known) => known,
+        None if among == Among::This => return None,
         None => {
             let best_first = |a: &(Arc<Face>, Setting, f64), b: &(Arc<Face>, Setting, f64)| standing(b.1, b.2).total_cmp(&standing(a.1, a.2));
             // By all the words, or by those that are as wide as the face has them when some aren't.
@@ -461,7 +472,7 @@ pub(super) fn fit(line: &Line, like: Option<&Fit>, leaning: bool) -> Option<Fit>
                 let found = without.or(found);
                 let mut found = found;
                 // Then letters that a program made to look otherwise.
-                for (first, by, most) in if leaning { &DRESSES[..] } else { &[] } {
+                for (first, by, most) in if among == Among::Dressed { &DRESSES[..] } else { &[] } {
                     if found.as_ref().is_some_and(own) {
                         break;
                     }
