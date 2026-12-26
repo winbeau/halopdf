@@ -168,25 +168,19 @@ impl PpOcr {
                 }
             };
             let mut read = Vec::new();
-            let says = |line: &ReadLine| line.sure > TEXT && line.chars.iter().any(|c| c.0.is_alphanumeric());
             for (at, laid) in boxes.iter().zip(directions::settled(sheet, &boxes)) {
-                let Some(line) = self.line(sheet, at, laid, &mut ends)?.filter(says) else { continue };
+                let Some(line) = self.line(sheet, at, laid, &mut ends)? else { continue };
                 // What crosses it may have taken a part of it along.
-                let line = if own == 0 && line.sure < 97.0 {
-                    self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > line.sure && l.chars.len() >= line.chars.len()).unwrap_or(line)
-                } else {
-                    line
-                };
-                // What is left of dark print's thin strokes lies as that does, and under it.
-                let remains = inks.light[own] && {
-                    let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
-                    directions::covered(&line.at, same) > 0.6
-                };
-                if !remains {
-                    read.push(line);
-                }
+                let again = if own == 0 && (TEXT..97.0).contains(&line.sure) { self.line(image, at, laid, &mut ends)? } else { None };
+                read.push(again.filter(|again| again.sure > line.sure && again.chars.len() >= line.chars.len()).unwrap_or(line));
             }
-            let read = self.as_the_page_lies(sheet, read)?;
+            let mut read = self.as_the_page_lies(sheet, read)?;
+            read.retain(|line| {
+                // What is left of dark print's thin strokes lies as that does, and under it.
+                let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
+                let remains = inks.light[own] && directions::covered(&line.at, same) > 0.6;
+                line.sure > TEXT && line.chars.iter().any(|c| c.0.is_alphanumeric()) && !remains
+            });
             // Of level text a word that is there twice is no mark.
             let slanted = |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
             let (slanted, level): (Vec<_>, Vec<_>) = read.into_iter().partition(slanted);

@@ -275,13 +275,14 @@ impl PpOcr {
         let falls = directions::falls(&laid);
         let turned = |end: End| directions::laid(&laid, if end == End::Under { falls + 180.0 } else { falls });
         if falls.abs() <= 45.0 {
-            let first = self.reading(image, laid, true)?;
+            let line = self.reading(image, laid, true)?;
+            let line = self.right_way_up(image, line)?;
             // Of a mark or two the box says little.
-            let said = first.chars.iter().filter(|c| c.0.is_alphanumeric()).count();
-            if said < SHORT && !(said + 1 == SHORT && first.sure > 95.0) {
+            let said = line.chars.iter().filter(|c| c.0.is_alphanumeric()).count();
+            if said < SHORT && !(said + 1 == SHORT && line.sure > 95.0) {
                 return Ok(as_found()?.said());
             }
-            return Ok(self.right_way_up(image, first)?.said());
+            return Ok(line.said());
         }
         // One that runs up or down the page is turned either way, or is a column of upright characters.
         match ends.agreed() {
@@ -309,13 +310,15 @@ impl PpOcr {
         Ok(best.said())
     }
 
-    /// `line`, or what is read there the other way up when that is clearly it. What reads well isn't tried.
+    /// `line`, or what is read there the other way up when that is clearly it. What reads well, all along the line, isn't tried.
     fn right_way_up(&self, image: &OcrImage, line: ReadLine) -> Result<ReadLine, OcrError> {
-        if line.sure >= 90.0 || line.letters() < SHORT {
+        let few = (line.letters() as f32) < 0.3 * line.at.width() / line.at.height().max(1.0);
+        if line.sure >= 90.0 && !few || line.letters() < SHORT && !few {
             return Ok(line);
         }
         let over = self.reading(image, directions::laid(&line.at, 180.0 + directions::falls(&line.at)), true)?;
-        Ok(if over.sure > SURE.max(line.sure + 8.0) && over.letters() >= SHORT { over } else { line })
+        let surer = over.sure > SURE.max(line.sure + 8.0) || few && over.sure > 90.0 && over.letters() > 2 * line.letters();
+        Ok(if surer && over.letters() >= SHORT { over } else { line })
     }
 
     /// `lines` of a page that lies on its side or upside down, as many of them say, with those that were too short to tell read
@@ -331,12 +334,14 @@ impl PpOcr {
         for line in lines.iter_mut().filter(|line| quarter(line) != page) {
             let by = page + 4 - quarter(line);
             let (w, h) = if by % 2 == 0 { (line.at.width(), line.at.height()) } else { (line.at.height(), line.at.width()) };
-            let falls = directions::falls(&line.at) + 90.0 * by as f32;
+            let own = directions::falls(&line.at);
+            // One found as good as level is so.
+            let level = line.line.words.iter().all(|w| w.tilt.is_none()) && own.abs() < (0.25 * line.at.height() / line.at.width()).atan().to_degrees();
+            let falls = if level { 90.0 * page as f32 } else { own + 90.0 * by as f32 };
             let at = directions::laid(&RotatedRect::new(line.at.center(), line.at.up_axis(), w, h), falls);
-            // One found as if level is off by as little as a level one is.
-            let at = if line.line.words.iter().all(|w| w.tilt.is_none()) { directions::laid(&at, 90.0 * page as f32) } else { at };
             let again = self.reading(image, at, true)?;
-            let room = if line.letters() < SHORT { 10.0 } else { 0.0 };
+            // "860" says 098 upside down.
+            let room = if line.letters() < SHORT { 25.0 } else { 5.0 };
             if again.letters() > 0 && again.sure > line.sure - room {
                 *line = again;
             }
