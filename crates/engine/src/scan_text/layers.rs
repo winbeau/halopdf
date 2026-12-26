@@ -859,6 +859,17 @@ fn paints(m: &[bool]) -> Vec<[f32; 3]> {
 }
 
 /// Debugging only.
+pub(super) fn stage(name: &str) {
+    if std::env::var_os("HALOPDF_TIMES").is_none() {
+        return;
+    }
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    eprintln!("    {:>7.1} ms to {name}", last.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1e3));
+    *last = Some(std::time::Instant::now());
+}
+
+/// Debugging only.
 pub(super) fn look(name: &str, w: usize, pages: &[&[[f32; 3]]]) {
     let Some(dir) = std::env::var_os("HALOPDF_LOOK") else { return };
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

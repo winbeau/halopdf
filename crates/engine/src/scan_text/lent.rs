@@ -5,10 +5,8 @@
 //! lines have were compared and are the same, give or take what the scan does to one letter printed
 //! twice. Each line is compared with the one being edited, never with another lender.
 
-use halopdf_render::PageInfo;
-
 use super::pixels::Field;
-use super::{Letter, Row, ScanText, middle, widths};
+use super::{Letter, On, Row, ScanText, middle, widths};
 
 /// How far apart two pictures of a letter are (of its ink) when nothing on the line says how
 /// alike its letters are printed; and the least and most that is allowed whatever the line says.
@@ -157,7 +155,8 @@ impl ScanText {
 
     /// The phrase with the letters that the rest of the page has of its type. `None` when nothing
     /// is found.
-    pub(super) fn with_lent(&self, cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize) -> Option<ScanText> {
+    pub(super) fn with_lent(&self, on: &On, block: usize) -> Option<ScanText> {
+        let On { cos, page, .. } = *on;
         let blocks = halopdf_edit::text_blocks(cos, page).ok()?;
         let size = blocks.get(block)?.size;
         let row = |text: &str, wanted: bool| {
@@ -186,7 +185,7 @@ impl ScanText {
             }
             // Among marks and slanted lines, which are many, only the letters' own likeness is asked for.
             let known = self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || self.mix.is_some());
-            let Ok(other) = ScanText::read_as(cos, info, page, lender, known) else { continue };
+            let Ok(other) = ScanText::read_as(on, lender, known) else { continue };
             // Letters are lent as they are, never resized.
             if (other.scale / self.scale - 1.0).abs() > 1e-3 {
                 continue;
