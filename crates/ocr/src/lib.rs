@@ -19,11 +19,16 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod confidence;
+mod directions;
+mod layers;
+mod marks;
 pub mod merge;
 mod ppocr;
 pub mod preprocess;
 mod stacked;
 pub mod tesseract;
+#[cfg(test)]
+mod test_page;
 
 pub use confidence::{ConfidenceBand, band_for, is_suspect, low_confidence};
 pub use merge::{MergeStrategy, StrategyOutcome, mean_confidence, recognize_with_strategy, rover_merge};
@@ -36,6 +41,7 @@ pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("zh", "Chinese"), (
 
 pub use halopdf_fonts::TextPlan;
 pub use halopdf_fonts::helvetica_width;
+pub use halopdf_geom::Tilted;
 
 /// Hard cap on either side of an image any code in this crate will touch, in pixels; larger
 /// images are rejected with [`OcrError::ImageTooLarge`] instead of being processed.
@@ -146,11 +152,13 @@ impl OcrImage {
     }
 }
 
-/// A recognised word: its text and its box in image pixels `[left, top, right, bottom]`.
+/// A recognised word: its text and its box in image pixels `[left, top, right, bottom]`, upright around it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
     pub text: String,
     pub rect: [f32; 4],
+    /// Its own box, when its text doesn't run level: the way it lies, which is kept to the page and back.
+    pub tilt: Option<Tilted>,
     /// How sure the engine is, 0–100, when it reports a confidence at all.
     pub confidence: Option<f32>,
     /// Which engine read this word: the recogniser's [`Recognizer::id`], or `"ROVER"` when two
@@ -160,7 +168,17 @@ pub struct Word {
 
 impl Word {
     pub fn new(text: impl Into<String>, rect: [f32; 4], source: &str) -> Word {
-        Word { text: text.into(), rect, confidence: None, source: source.into() }
+        Word { text: text.into(), rect, tilt: None, confidence: None, source: source.into() }
+    }
+
+    /// A word that lies in `at`, along a slant or turned.
+    pub fn tilted(text: impl Into<String>, at: Tilted, source: &str) -> Word {
+        Word { tilt: (!at.is_level()).then_some(at), ..Word::new(text, at.bounds().map(|v| v as f32), source) }
+    }
+
+    /// Its own box, whichever way it lies.
+    pub fn at(&self) -> Tilted {
+        self.tilt.unwrap_or_else(|| Tilted::level(self.rect.map(f64::from)))
     }
 
     /// Set the confidence (builder style), clamped to the documented 0–100 scale (a negative
@@ -239,9 +257,10 @@ impl PlacedWord {
     /// user space.
     pub fn place(word: &Word, to_user: impl Fn(f32, f32) -> [f64; 2]) -> PlacedWord {
         let [l, t, r, b] = word.rect;
-        let o = to_user(l, b);
-        let br = to_user(r, b);
-        let tl = to_user(l, t);
+        let (o, br, tl) = match word.tilt.map(|at| at.corners().map(|[x, y]| to_user(x as f32, y as f32))) {
+            Some([tl, _, br, o]) => (o, br, tl),
+            None => (to_user(l, b), to_user(r, b), to_user(l, t)),
+        };
         PlacedWord {
             text: word.text.clone(),
             origin: o,
@@ -477,12 +496,16 @@ pub fn text_layer(words: &[PlacedWord], plan: &halopdf_fonts::TextPlan) -> Vec<u
 }
 
 /// The recognised lines as JSON, `[[["word", left, top, right, bottom], …], …]`, with the
-/// word's confidence as a sixth item when it has one: how the web build's OCR workers send what
-/// they found back to the page.
+/// word's confidence as a sixth item when it has one, and for a word that isn't level its own box as a seventh, `[x, y, along x,
+/// along y, down x, down y, length, height]`: how the web build's OCR workers send what they found back to the page.
 pub fn lines_to_json(lines: &[Line]) -> String {
     let word = |w: &Word| {
         let mut items = vec![serde_json::json!(w.text), w.rect[0].into(), w.rect[1].into(), w.rect[2].into(), w.rect[3].into()];
         items.extend(w.confidence.map(serde_json::Value::from));
+        if let Some(at) = w.tilt {
+            items.resize(6, serde_json::Value::Null);
+            items.push([at.origin, at.along, at.down, at.size].concat().into());
+        }
         serde_json::Value::Array(items)
     };
     serde_json::Value::Array(lines.iter().map(|l| serde_json::Value::Array(l.words.iter().map(word).collect())).collect()).to_string()
@@ -508,9 +531,10 @@ pub fn lines_from_json(json: &str, source: &str) -> Result<Vec<Line>, OcrError> 
             if count > MAX_JSON_WORDS {
                 return Err(bad("too many words"));
             }
-            let (text, rect, confidence) = match word.as_array().map(Vec::as_slice) {
-                Some([serde_json::Value::String(text), l, t, r, b]) => (text, [l, t, r, b], None),
-                Some([serde_json::Value::String(text), l, t, r, b, c]) => (text, [l, t, r, b], Some(c)),
+            let (text, rect, confidence, tilt) = match word.as_array().map(Vec::as_slice) {
+                Some([serde_json::Value::String(text), l, t, r, b]) => (text, [l, t, r, b], None, None),
+                Some([serde_json::Value::String(text), l, t, r, b, c]) => (text, [l, t, r, b], Some(c), None),
+                Some([serde_json::Value::String(text), l, t, r, b, c, at]) => (text, [l, t, r, b], Some(c).filter(|c| !c.is_null()), Some(at)),
                 _ => return Err(bad("a word is not [text, left, top, right, bottom, confidence?]")),
             };
             let mut r = [0f32; 4];
@@ -518,6 +542,11 @@ pub fn lines_from_json(json: &str, source: &str) -> Result<Vec<Line>, OcrError> 
                 *slot = number(v).ok_or_else(|| bad("a word's box is not finite numbers"))?;
             }
             let mut w = Word::new(text.clone(), r, source);
+            if let Some(at) = tilt {
+                let values = at.as_array().map(|at| at.iter().filter_map(serde_json::Value::as_f64).filter(|v| v.is_finite()).collect::<Vec<_>>());
+                let Some(&[x, y, ax, ay, dx, dy, long, high]) = values.as_deref() else { return Err(bad("a word's own box is not eight numbers")) };
+                w.tilt = Some(Tilted { origin: [x, y], along: [ax, ay], down: [dx, dy], size: [long, high] });
+            }
             if let Some(c) = confidence {
                 w = w.with_confidence(number(c).ok_or_else(|| bad("a word's confidence is not a finite number"))?);
             }
@@ -542,6 +571,22 @@ pub(crate) mod tests {
         assert_eq!(w.up, [0.0, 20.0]);
         assert_eq!(w.source, "ocrs");
         assert_eq!(w.confidence, None);
+    }
+
+    /// A word along a slant is placed along it, not in the upright box around it.
+    #[test]
+    fn a_slanted_word_is_placed_along_its_slant() {
+        let to_user = |x: f32, y: f32| [x as f64 / 2.0, 792.0 - y as f64 / 2.0];
+        let (sin, cos) = (-35.0f64).to_radians().sin_cos();
+        let at = Tilted { origin: [100.0, 400.0], along: [cos, sin], down: [-sin, cos], size: [200.0, 40.0] };
+        let word = Word::tilted("Hello", at, "ppocr");
+        assert_eq!(word.at(), at);
+        assert!((f64::from(word.rect[2] - word.rect[0]) - (200.0 * cos - 40.0 * sin)).abs() < 1e-3, "the upright box is around it: {word:?}");
+        let placed = PlacedWord::place(&word, to_user);
+        let long = |v: [f64; 2]| v[0].hypot(v[1]);
+        assert!((long(placed.across) - 100.0).abs() < 1e-3 && (long(placed.up) - 20.0).abs() < 1e-3, "{placed:?}");
+        assert!((placed.across[1] / placed.across[0] - 35.0f64.to_radians().tan()).abs() < 1e-4, "it climbs: {placed:?}");
+        assert_eq!(Word::tilted("Hello", Tilted::level([1.0, 2.0, 3.0, 4.0]), "").tilt, None);
     }
 
     /// Confidence and source survive placement.

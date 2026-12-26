@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use halopdf_geom::Tilted;
+
 use super::fallback::{adopt_source_font, continues_font, same_paint};
 use super::interp::{
     Carry, Clip, Origin, Pen, Shown, TextState, Ts, clip_shows, clip_within, direction, interpret, lean, leant, region, straight, thickness,
@@ -125,6 +127,13 @@ impl TextLine {
     /// Where it starts as `(along, across)` its baseline: user space turned to the text's direction.
     pub(crate) fn frame_origin(&self) -> (f64, f64) {
         to_frame(self.direction(), (self.origin.x, self.origin.baseline))
+    }
+
+    /// Its box in user space, which lies as its text does.
+    pub fn tilted(&self) -> Tilted {
+        let ((x, y), [start, bottom, end, top]) = (self.direction(), self.frame);
+        let origin = [start * x - top * y, start * y + top * x];
+        Tilted { origin, along: [x, y], down: [y, -x], size: [end - start, top - bottom] }
     }
 
     /// Its box in the same frame, `[along0, across0, along1, across1]` (for upright text, `rect`).

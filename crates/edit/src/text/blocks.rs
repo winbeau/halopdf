@@ -1,3 +1,5 @@
+use halopdf_geom::Tilted;
+
 use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, reading_lines, rewritten_contents, show_side_effects, splice, text_lines};
 use super::restyle::LetterFonts;
@@ -20,6 +22,8 @@ pub struct TextBlock {
     pub color: [f64; 3],
     /// Counterclockwise baseline angle in page user space, in degrees.
     pub rotation: f64,
+    /// Its box in user space, along its text whichever way that runs; `rect` is upright around it.
+    pub frame: Tilted,
     /// Indexes into [`text_lines`].
     pub lines: Vec<usize>,
     /// Visual rows; each contains indexes into [`text_lines`], including mixed-style runs.

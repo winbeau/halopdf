@@ -197,6 +197,11 @@ impl PageXform {
 
     /// Draw a texture covering the normalised page region, rotated with the view.
     pub fn paint_image(&self, painter: &egui::Painter, tex: egui::TextureId, u0: f32, v0: f32, u1: f32, v1: f32) {
+        painter.add(egui::Shape::mesh(self.image_mesh(tex, u0, v0, u1, v1)));
+    }
+
+    /// What [`Self::paint_image`] draws.
+    pub(crate) fn image_mesh(&self, tex: egui::TextureId, u0: f32, v0: f32, u1: f32, v1: f32) -> egui::Mesh {
         let mut mesh = egui::Mesh::with_texture(tex);
         let corners = [(u0, v0, 0.0, 0.0), (u1, v0, 1.0, 0.0), (u1, v1, 1.0, 1.0), (u0, v1, 0.0, 1.0)];
         for (u, v, tu, tv) in corners {
@@ -204,6 +209,6 @@ impl PageXform {
         }
         mesh.add_triangle(0, 1, 2);
         mesh.add_triangle(0, 2, 3);
-        painter.add(egui::Shape::mesh(mesh));
+        mesh
     }
 }

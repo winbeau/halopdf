@@ -244,18 +244,28 @@ impl Document {
     /// one before it. All of a paragraph gives its alignment and line spacing too.
     pub fn text_paint(&self, place: &TextPlace) -> Option<TextPaint> {
         let editor = self.editor.as_ref()?;
-        guard(|| halopdf_edit::text_paint(&editor.cos, place.as_edit()).ok()).ok().flatten()
+        let paint = |doc: &halopdf_cos::Document, block| halopdf_edit::text_paint(doc, halopdf_edit::Place { block, ..place.as_edit() }).ok();
+        guard(|| editor.look(place.page, place.block, paint)).ok().flatten()
     }
 
     /// How paragraph `block` of `page` is set.
     pub fn paragraph_form(&self, page: usize, block: usize) -> Option<ParagraphForm> {
         let editor = self.editor.as_ref()?;
-        guard(|| halopdf_edit::paragraph_form(&editor.cos, page, block).ok()).ok().flatten()
+        guard(|| editor.look(page, block, |doc, block| halopdf_edit::paragraph_form(doc, page, block).ok())).ok().flatten()
     }
 
     /// How each of the paragraphs `which` of `page` is set.
     pub fn paragraph_forms(&self, page: usize, which: &[usize]) -> Vec<ParagraphForm> {
-        let forms = self.editor.as_ref().map(|editor| guard(|| halopdf_edit::paragraph_forms(&editor.cos, page, which).ok()));
+        let forms = self.editor.as_ref().map(|editor| {
+            guard(|| {
+                let blocks = editor.text_blocks(page).ok()?;
+                let level = |block: &usize| blocks.get(*block).is_none_or(|own| own.frame.is_level());
+                if which.iter().all(level) {
+                    return halopdf_edit::paragraph_forms(&editor.cos, page, which).ok();
+                }
+                Some(which.iter().map(|block| self.paragraph_form(page, *block).unwrap_or_default()).collect())
+            })
+        });
         forms.and_then(|forms| forms.ok().flatten()).unwrap_or_default()
     }
 

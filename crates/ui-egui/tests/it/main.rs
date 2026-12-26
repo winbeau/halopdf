@@ -133,6 +133,7 @@ mod selection_bar;
 mod show_boxes;
 mod side_panels;
 mod signing;
+mod slanted_text;
 mod snapshot_tabs;
 mod split_view;
 mod split_view_edits;

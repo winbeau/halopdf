@@ -9,7 +9,7 @@ use halopdf_behavior::hit::HitShape;
 use halopdf_behavior::item_marquee::MarqueeSelect;
 use halopdf_behavior::kurbo::BezPath;
 use halopdf_behavior::press::{PressPhase, PressStart};
-use halopdf_engine::{Document, Edit, EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};
+use halopdf_engine::{Document, Edit, EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget, TextBlock};
 use halopdf_keymap::Mods;
 use halopdf_pages::ui::{PageBody, PlacedPage};
 use halopdf_render::DocInfo;
@@ -18,6 +18,7 @@ use halopdf_ui::contract::Show as _;
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{DocView, PageGeometry, PageSession, PageXform};
+use crate::edit_text_ui::{TextFrame, blocks_of, lines_of, paragraph_box, paragraph_boxes, text_at};
 
 /// The paragraphs Tab goes to, forward and back, each by its page and number, and what they were looked for from: the document's
 /// edits, the page shown and the paragraph whose box is selected.
@@ -285,14 +286,33 @@ pub(crate) fn select_all(view: &mut DocView, doc: &Document) {
     }
 }
 
-/// The object under `p` among the page's `objects`: added content over text over pictures, so a
+/// The paragraphs of a page and the words and runs they are made of.
+type Paragraphs<'a> = (&'a [TextBlock], &'a [halopdf_engine::TextLine]);
+
+/// The object under `p` among the `objects` of `page`, whose text is `text`: added content over text over pictures, so a
 /// page-sized background picture does not hide editable labels or added notes, and within each
 /// kind the last, as the single-item tools take it.
-fn object_at(xf: &PageXform, info: &DocInfo, page: usize, objects: &[EditableObject], p: Pos2) -> Option<ObjectTarget> {
-    [ObjectKind::Added, ObjectKind::Text, ObjectKind::Image]
-        .into_iter()
-        .find_map(|kind| objects.iter().rev().find(|o| o.target.kind == kind && screen(xf, info, page, o).expand(2.0).contains(p)))
-        .map(|o| o.target)
+fn object_at(
+    xf: &PageXform,
+    info: &DocInfo,
+    page: usize,
+    (objects, (blocks, lines)): (&[EditableObject], Paragraphs<'_>),
+    p: Pos2,
+) -> Option<ObjectTarget> {
+    let last = |kind: ObjectKind| objects.iter().rev().find(|o| o.target.kind == kind && screen(xf, info, page, o).expand(2.0).contains(p));
+    let text = || {
+        let index = text_at(xf, info, page, (blocks, &paragraph_boxes(xf, info, page, blocks), lines), p)?;
+        let target = ObjectTarget { kind: ObjectKind::Text, index };
+        objects.iter().find(|o| o.target == target)
+    };
+    last(ObjectKind::Added).or_else(text).or_else(|| last(ObjectKind::Image)).map(|o| o.target)
+}
+
+/// Where object `o` of `page`, whose paragraphs are `blocks`, is on screen: a paragraph along its text, with the box it has while
+/// it is closed.
+fn frame_of(xf: &PageXform, info: &DocInfo, page: usize, o: &EditableObject, blocks: &[TextBlock]) -> TextFrame {
+    let text = blocks.get(o.target.index).filter(|_| o.target.kind == ObjectKind::Text);
+    text.map_or_else(|| TextFrame::level(screen(xf, info, page, o)), |block| paragraph_box(xf, info, page, block))
 }
 
 /// A press with Shift or ⌘ at `p` on `page`, whatever lies there: the object under it among the
@@ -309,7 +329,8 @@ pub(crate) fn modified_press_at(session: &mut PageSession, doc: &Document, info:
         }
         ModifiedTarget::Objects(objects) => objects,
     };
-    let Some(object) = object_at(xf, info, page, &objects, p).and_then(|t| objects.iter().find(|o| o.target == t)) else {
+    let (blocks, lines) = (blocks_of(session, doc, page), lines_of(session, doc, page));
+    let Some(object) = object_at(xf, info, page, (&objects, (&blocks, &lines)), p).and_then(|t| objects.iter().find(|o| o.target == t)) else {
         return false;
     };
     if session.objects.page != Some(page) {
@@ -344,7 +365,10 @@ pub(crate) fn modified_press(session: &mut PageSession, doc: &Document, info: &D
         _ => press.phase.start().is_some_and(|start| match modified_target(session, doc, press.page, &xf, start.origin) {
             ModifiedTarget::None => false,
             ModifiedTarget::Refused(_) => true,
-            ModifiedTarget::Objects(objects) => object_at(&xf, info, press.page, &objects, start.origin).is_some(),
+            ModifiedTarget::Objects(objects) => {
+                let (blocks, lines) = (blocks_of(session, doc, press.page), lines_of(session, doc, press.page));
+                object_at(&xf, info, press.page, (&objects, (&blocks, &lines)), start.origin).is_some()
+            }
         }),
     }
 }
@@ -422,7 +446,10 @@ pub(crate) fn end_marquee(
     };
     let area = rect.intersect(xf.rect);
     let sweeps = area.width() > 3.0 && area.height() > 3.0;
-    let items = objects.iter().filter(|_| sweeps).map(|o| (o.target, screen(&xf, info, page, o)));
+    let blocks = blocks_of(session, doc, page);
+    // Slanted text is swept where it is, not anywhere in the box round it.
+    let swept = |o: &&EditableObject| sweeps && (o.target.kind != ObjectKind::Text || frame_of(&xf, info, page, o, &blocks).meets(area));
+    let items = objects.iter().filter(swept).map(|o| (o.target, screen(&xf, info, page, o)));
     let targets = sweep.selection(items);
     if targets.len() > MAX_MOVE_OBJECTS {
         session.objects.notice = Some(tl!("Select at most 1000 objects at a time.").into());
@@ -436,17 +463,18 @@ pub(crate) fn end_marquee(
     }
 }
 
-/// The four strips round `r` (screen, a paragraph open for typing) where a press would otherwise
+/// The four strips round the text `r` (a paragraph open for typing) where a press would otherwise
 /// close the paragraph: just outside the text, up to the frame's reach.
-fn frame_band(r: Rect) -> [Rect; 4] {
-    let inner = r.expand(2.0);
-    let outer = r.expand(2.0 + crate::edit_text_ui::FRAME_REACH);
+fn frame_band(r: TextFrame) -> [TextFrame; 4] {
+    let inner = r.rect.expand(2.0);
+    let outer = r.rect.expand(2.0 + crate::edit_text_ui::FRAME_REACH);
     [
         Rect::from_min_max(outer.min, Pos2::new(outer.max.x, inner.min.y)),
         Rect::from_min_max(Pos2::new(outer.min.x, inner.max.y), outer.max),
         Rect::from_min_max(Pos2::new(outer.min.x, inner.min.y), Pos2::new(inner.min.x, inner.max.y)),
         Rect::from_min_max(Pos2::new(inner.max.x, inner.min.y), Pos2::new(outer.max.x, inner.max.y)),
     ]
+    .map(|strip| r.with(strip))
 }
 
 /// `rect` (screen) as a closed path in document units, through the canvas's view.
@@ -489,10 +517,11 @@ pub(crate) fn object_controls(
     ui: &mut Ui,
     body: &PageBody<'_>,
     session: &mut PageSession,
-    info: &DocInfo,
+    doc: &Document,
     presses: &[PagePress],
     geo: PageGeometry<'_>,
 ) -> Option<Edit> {
+    let info = &doc.info;
     for placed in body.pages {
         let page = placed.page;
         let xf = geo.xform_of(placed);
@@ -508,17 +537,13 @@ pub(crate) fn object_controls(
                 _ => None,
             })
             .unwrap_or(Vec2::ZERO);
-        // A paragraph's is the box it has while it is closed.
-        let of_object = |o: &EditableObject| match o.target.kind {
-            ObjectKind::Text => crate::edit_text_ui::paragraph_box(&xf, info, page, o.rect),
-            _ => screen(&xf, info, page, o),
-        };
-        let rects: Vec<Rect> = s.selected.iter().map(of_object).collect();
-        let shown: Vec<BezPath> = rects.iter().map(|r| outline_path(body, r.translate(offset))).collect();
+        let blocks = blocks_of(session, doc, page);
+        let frames: Vec<TextFrame> = s.selected.iter().map(|o| frame_of(&xf, info, page, o, &blocks)).collect();
+        let shown: Vec<BezPath> = frames.iter().map(|frame| frame.moved(offset).path(&body.view)).collect();
         // Heavier than the outline every paragraph has.
         SelectionOutline::solid(tl!("Selected object"), &shown).show_at(ui, body.rect);
-        if rects.len() > 1 {
-            let union = rects.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(offset).expand(4.0);
+        if frames.len() > 1 {
+            let union = frames.iter().fold(Rect::NOTHING, |u, frame| u.union(frame.bounds())).translate(offset).expand(4.0);
             let group = [outline_path(body, union)];
             SelectionOutline::faint(tl!("Selected objects"), &group).color(accent_ink(ui, 1.0)).show_at(ui, body.rect);
         }
@@ -552,11 +577,12 @@ pub(crate) fn page_parts(
             && let Some(object) = objects.iter().find(|o| o.target == ObjectTarget { kind: ObjectKind::Text, index: block })
         {
             // A press there selects the box of recognized text as well, and no drag moves it.
-            let stays = leaves_its_picture(std::slice::from_ref(object), &doc.text_blocks(page));
+            let blocks = doc.text_blocks(page);
+            let stays = leaves_its_picture(std::slice::from_ref(object), &blocks);
             let cursor = if stays { CursorIcon::Default } else { CursorIcon::Move };
-            out.extend(frame_band(screen(&xf, info, page, object)).into_iter().enumerate().filter_map(|(side, band)| {
-                let band = band.intersect(placed.rect);
-                band.is_positive().then(|| PagePart::new(Owner::Frame { block, side }, page, HitShape::Rect(band), PageLayer::Handle).cursor(cursor))
+            let text = blocks.get(block).map_or_else(|| TextFrame::level(screen(&xf, info, page, object)), |own| xf.block_frame(info, page, own));
+            out.extend(frame_band(text).into_iter().enumerate().filter_map(|(side, band)| {
+                Some(PagePart::new(Owner::Frame { block, side }, page, band.shape(placed.rect)?, PageLayer::Handle).cursor(cursor))
             }));
         }
         let s = &session.objects;
@@ -564,8 +590,12 @@ pub(crate) fn page_parts(
         if s.page != Some(page) || s.selected.is_empty() || selected_block.is_some() {
             continue;
         }
+        let blocks = blocks_of(session, doc, page);
         out.extend(s.selected.iter().enumerate().map(|(index, o)| {
-            PagePart::new(Owner::Objects { index }, page, HitShape::Rect(screen(&xf, info, page, o)), PageLayer::Placed).cursor(CursorIcon::Move)
+            let text = blocks.get(o.target.index).filter(|own| o.target.kind == ObjectKind::Text && !own.frame.is_level());
+            let slanted = text.and_then(|own| xf.block_frame(info, page, own).shape(placed.rect));
+            let shape = slanted.unwrap_or_else(|| HitShape::Rect(screen(&xf, info, page, o)));
+            PagePart::new(Owner::Objects { index }, page, shape, PageLayer::Placed).cursor(CursorIcon::Move)
         }));
     }
 }

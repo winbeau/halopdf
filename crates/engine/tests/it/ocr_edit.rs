@@ -2,7 +2,7 @@
 //! new text and hides the scanned word. Synthetic image only.
 
 use halopdf_engine::ocr::PlacedWord;
-use halopdf_engine::{Edit, Session, export};
+use halopdf_engine::{BlockStyle, Edit, Session, TextPaint, TextPlace, export};
 use halopdf_render::{PageRenderer, RenderRequest};
 
 const PAPER: [u8; 3] = [230, 225, 200];
@@ -836,4 +836,56 @@ fn a_soft_mask_selected_before_a_cm_stays_put_when_the_edit_is_lifted() {
         let ink = |s: &Session, id| word_pixels(s, id).iter().filter(|p| near(**p, INK)).count();
         assert_eq!(ink(&s, id), ink(&plain, plain_id), "{edit:?}: the mask does not hide the new text");
     }
+}
+
+/// A line that can't be redrawn in the scan is typed over it only where that hides nothing else. Where another line crosses it, or
+/// it runs along a slant itself, every change of it is refused with the reason, and the document stays as it is to the byte.
+#[test]
+fn a_change_that_would_hide_other_text_of_a_scan_is_refused() {
+    let word = |text: &str, origin: [f64; 2], degrees: f64, [long, high]: [f64; 2]| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        PlacedWord {
+            text: text.into(),
+            origin,
+            across: [long * cos, long * sin],
+            up: [-high * sin, high * cos],
+            confidence: None,
+            source: "ocrs".into(),
+        }
+    };
+    let john = || word("John", [40.0, 40.0], 0.0, [60.0, 20.0]);
+    let crossed = vec![john(), word("SPECIMEN", [20.0, 20.0], 35.0, [120.0, 14.0])];
+    let slanted = vec![word("John", [40.0, 40.0], 12.0, [60.0, 20.0])];
+    let upwards = vec![word("John", [70.0, 20.0], 90.0, [60.0, 20.0])];
+    for (case, words) in [("crossed", crossed), ("slanted", slanted), ("upwards", upwards)] {
+        let (mut s, id) = scanned_with(words);
+        let doc = s.get(id).unwrap();
+        let block = doc.text_blocks(0).iter().position(|b| b.text == "John").unwrap();
+        assert!(!doc.may_be_typed_over(0, block), "{case}");
+        let (bytes, steps, seen) = (doc.bytes.clone(), doc.undo_depth(), word_pixels(&s, id));
+        let larger = BlockStyle { size: Some(30.0), ..BlockStyle::default() };
+        let wider = BlockStyle { width: Some(90.0), ..BlockStyle::default() };
+        let place = TextPlace { page: 0, block, text: "John".into(), range: 0..4 };
+        let edits = [
+            Edit::EditTextBlock { page: 0, block, text: "Jane".into(), style: BlockStyle::default() },
+            Edit::EditTextBlock { page: 0, block, text: "John".into(), style: larger },
+            Edit::EditTextBlock { page: 0, block, text: "John".into(), style: wider },
+            Edit::PaintText { place, paint: Box::new(TextPaint { size: Some(30.0), ..TextPaint::default() }) },
+        ];
+        for edit in edits {
+            let why = s.apply(id, edit.clone()).expect_err("it would hide other text").to_string();
+            assert!(!why.is_empty() && why.is_ascii(), "{case}: {why}");
+            let doc = s.get(id).unwrap();
+            assert!(doc.bytes == bytes && doc.undo_depth() == steps, "{case}: {edit:?} left the document as it was");
+            assert_eq!(word_pixels(&s, id), seen, "{case}");
+        }
+        assert_eq!(s.get(id).unwrap().text_blocks(0)[block].text, "John", "{case}: it can still be found and copied");
+    }
+    // Rows above and below it, as close as rows are set, are in nobody's way. Nor is a copy of the word itself.
+    let rows = vec![john(), john(), word("above", [40.0, 68.0], 0.0, [60.0, 20.0]), word("below", [40.0, 12.0], 0.0, [60.0, 20.0])];
+    let (mut s, id) = scanned_with(rows);
+    let block = s.get(id).unwrap().text_blocks(0).iter().position(|b| b.text.contains("John")).unwrap();
+    assert!(s.get(id).unwrap().may_be_typed_over(0, block));
+    let text = s.get(id).unwrap().text_blocks(0)[block].editor_text.replace("John", "Jane");
+    s.apply(id, Edit::EditTextBlock { page: 0, block, text, style: BlockStyle::default() }).unwrap();
 }

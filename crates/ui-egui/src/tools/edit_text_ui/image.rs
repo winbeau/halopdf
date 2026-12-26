@@ -93,6 +93,11 @@ impl std::fmt::Debug for ImageSelection {
 }
 
 impl ImageSelection {
+    /// Where on its page (user space) the click was that opens the text there once that has been read.
+    pub(super) fn waits_at(&self) -> Option<[f64; 2]> {
+        self.waiting.as_ref().map(|waiting| waiting.at)
+    }
+
     /// Select a page image without an active gesture.
     pub fn at(page: usize, index: usize) -> Self {
         Self { page, index, crop: None, settled: None, settled_revision: None, preview: None, paper: None, waiting: None }
@@ -338,13 +343,20 @@ fn open_text_read_since(ui: &egui::Ui, session: &mut PageSession, doc: &halopdf_
     let blocks = super::page_blocks(session, doc, page);
     let Some(selection) = session.image_selection.as_mut() else { return };
     // A change that brought no text is one the user made.
-    if busy || pressed || (blocks.is_empty() && doc.edit_generation() != generation) {
+    let still_read = session.being_read.as_ref().is_some_and(|pages| pages.contains(&page));
+    if busy || pressed || (blocks.is_empty() && !still_read && doc.edit_generation() != generation) {
         selection.waiting = None;
         return;
     }
     let (false, Some(xf)) = (blocks.is_empty(), session.page_xform(page, geo)) else { return };
     let at = user_to_screen(&xf, &doc.info, page, at[0], at[1]);
-    let clicked = blocks.iter().rfind(|block| super::paragraph_box(&xf, &doc.info, page, block.rect).contains(at));
+    let lines = super::page_lines(session, doc, page);
+    let clicked = super::text_at(&xf, &doc.info, page, (&blocks, &super::paragraph_boxes(&xf, &doc.info, page, &blocks), &lines), at);
+    let clicked = clicked.and_then(|block| blocks.get(block));
+    // Its line may be among those that are still to come.
+    if clicked.is_none() && still_read {
+        return;
+    }
     if let Some(selection) = session.image_selection.as_mut() {
         selection.waiting = None;
     }
@@ -816,7 +828,7 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         }
         end = pos;
     }
-    (session.lying, session.open_reread) = (None, None);
+    (session.lying, session.open_reread, session.unread) = (None, None, None);
     // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
     // It does no more than that when there is text to apply.
     if session.line_editor.is_some() {
@@ -835,6 +847,11 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         // The caret goes where the click is, once the paragraph is there, and what a drag went over is selected.
         session.stroke = Some(Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin), xf.screen_to_view(end)));
         return Some(Edit::PrepareText { page });
+    }
+    let scan = press.phase.is_click() && doc.page_images(page).get(index).is_some_and(|image| super::unread::is_scan(session, doc, page, image));
+    if scan && let Some(xf) = &xf {
+        super::unread::click(session, doc, page, xf.screen_to_view(start.origin));
+        return None;
     }
     let waiting = xf.and_then(|xf| waiting_for_text(session, doc, page, &xf, start.origin));
     session.image_selection = Some(ImageSelection { waiting, ..ImageSelection::at(page, index) });
@@ -1151,6 +1168,48 @@ mod waiting_click_tests {
             assert_eq!(typing(&h), Some("Reading"), "clicked {clicks} times");
             assert!(!picture_is_selected(&h));
         }
+    }
+
+    /// While the page is being read the click says so, and it waits for a line that is still to come when others are there.
+    #[test]
+    fn a_click_on_a_page_that_is_being_read_says_so_and_waits_for_its_line() {
+        use egui_kittest::kittest::Queryable as _;
+        const READ: &str = "This page is still being read. The text you clicked opens as soon as it is.";
+        let says = |h: &App| h.query_all_by_label(READ).next().is_some();
+        let mut h = unread_scan();
+        let ctx = h.ctx.clone();
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
+        click(&mut h, 0.3, 0.25);
+        assert!(!says(&h), "nothing is reading it");
+        let mut h = unread_scan();
+        let ctx = h.ctx.clone();
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
+        h.state_mut().begin_reading_for_tests();
+        click(&mut h, 0.3, 0.5);
+        h.run_steps(2);
+        assert!(picture_is_selected(&h), "there is only the picture so far");
+        assert_eq!(h.state().views[0].session.being_read, Some(0..=0));
+        assert!(says(&h), "{:?}", h.state().views[0].session.image_selection.as_ref().and_then(|selection| selection.waits_at()));
+        // Other rows come first.
+        read(&mut h);
+        assert!(says(&h) && typing(&h).is_none());
+        let word = |text: &str, y: f64| PlacedWord {
+            text: text.into(),
+            origin: [80.0, y],
+            across: [160.0, 0.0],
+            up: [0.0, 24.0],
+            confidence: Some(99.0),
+            source: String::new(),
+        };
+        let ctx = h.ctx.clone();
+        let high = f64::from(h.state().session.docs()[0].info.pages[0].height);
+        let wide = f64::from(h.state().session.docs()[0].info.pages[0].width);
+        let mut last = word("Later", 0.47 * high);
+        (last.origin[0], last.across[0], last.up[1]) = (0.2 * wide, 0.4 * wide, 0.06 * high);
+        assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::AddOcrText { page: 0, words: vec![last] }));
+        h.run_steps(4);
+        assert_eq!(typing(&h), Some("Later"));
+        assert!(!says(&h));
     }
 
     #[test]

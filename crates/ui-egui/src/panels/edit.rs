@@ -453,7 +453,7 @@ impl HaloPdfApp {
         let mut now = Vec::with_capacity(paragraphs.len() + unchanged.len());
         for (n, (mut ed, ahead)) in paragraphs.into_iter().enumerate() {
             ed.applied();
-            if ed.take_up(&blocks, ahead, std::sync::Arc::clone(&lines)) {
+            if ed.take_up(doc, (&blocks, std::sync::Arc::clone(&lines)), ahead) {
                 match layouts.map(|layouts| layouts.get(n)) {
                     Some(Some(layout)) => ed.grew(layout),
                     Some(None) => {}
@@ -463,7 +463,7 @@ impl HaloPdfApp {
             }
         }
         for (mut ed, ahead) in unchanged {
-            if ed.take_up(&blocks, ahead, std::sync::Arc::clone(&lines)) {
+            if ed.take_up(doc, (&blocks, std::sync::Arc::clone(&lines)), ahead) {
                 now.push(ed);
             }
         }
@@ -497,7 +497,7 @@ impl HaloPdfApp {
         if applied {
             ed.applied();
             if let Some(doc) = self.session.get(id)
-                && ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page)))
+                && ed.take_up(doc, (&doc.text_blocks(ed.page), std::sync::Arc::new(doc.text_lines(ed.page))), ahead)
             {
                 ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
                 // A format it had already is no edit.
@@ -522,7 +522,7 @@ impl HaloPdfApp {
     pub(crate) fn show_open_text(&mut self, index: usize, mut ed: crate::edit_text_ui::LineEditor, ahead: usize) {
         let Some(doc) = self.session.get(self.views[index].id) else { return };
         ed.applied();
-        if ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page))) {
+        if ed.take_up(doc, (&doc.text_blocks(ed.page), std::sync::Arc::new(doc.text_lines(ed.page))), ahead) {
             ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
         }
         ed.has_room();

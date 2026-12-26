@@ -42,6 +42,7 @@ mod form_actions;
 mod history;
 mod image_alpha;
 mod layers;
+mod level_text;
 pub mod links;
 mod mark_picture;
 mod object_clip;
@@ -61,6 +62,7 @@ mod rename;
 mod rich_copy;
 pub mod scan_clean;
 mod scan_colours;
+mod scan_cover;
 mod scan_fields;
 pub mod scan_text;
 pub mod seal;
@@ -87,15 +89,17 @@ pub mod word_count;
 use std::sync::Arc;
 
 pub use halopdf_edit::{strip_subset_tag, unspaced_word};
+pub use level_text::{LevelText, TextTurn};
 pub use links::{
     MAX_REMOTE_DOCUMENT_BYTES, RemoteDocumentPathError, read_remote_document, remote_document_path_is_absolute, resolve_remote_document_path,
 };
 pub use mark_picture::{MAX_MARK_PICTURE_SIDE, MarkPicture, mark_picture};
 pub use rich_copy::RichCopy;
+pub use scan_cover::{SCAN_FORMAT_STAYS, hides_only_itself};
 pub use signature_image::{ImageSignaturePreview, SignatureImage};
 pub use signature_scan::{PhotoRect, ScanError, SignaturePhoto, Turn};
 pub use stamp_preview::{CommentLayer, StampPreview};
-pub use text_preview::{DraftPreview, TextEditPreview, UnmarkedPages};
+pub use text_preview::{DraftPreview, ScanDrawer, TextDrafter, TextEditPreview, UnmarkedPages};
 
 pub use halopdf_organize::{
     BoxSpec, FieldConflicts, MAX_IMPORT_BOOKMARKS, OutlineNode, OutlineTree, PageBox, SplitBy, Transition, TransitionSpec, mime_for_name,
@@ -130,6 +134,7 @@ pub use halopdf_forms::{
     appearance::auto_text_size_by as field_auto_text_size_by, appearance::comb_auto_text_size as field_comb_auto_text_size,
     appearance::comb_text_size as field_comb_text_size, calculations_changed as form_calculations_changed, flags as field_flags,
 };
+pub use halopdf_geom::Tilted;
 pub use halopdf_model::view_matrix_for;
 
 pub use halopdf_a11y as a11y;

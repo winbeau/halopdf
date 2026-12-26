@@ -7,7 +7,7 @@ use crate::{Line, OcrImage, RecognizeOptions, Recognizer};
 /// How many columns are read again at most.
 const COLUMNS: usize = 3;
 /// How much of a column reads the same both ways when its characters stand upright.
-const SAME: f32 = 0.5;
+pub(crate) const SAME: f32 = 0.5;
 
 /// Whether most of the text in `lines`, which `recognizer` read in `image`, stands in columns of upright characters.
 pub fn stacked(recognizer: &dyn Recognizer, image: &OcrImage, lines: &[Line], options: &RecognizeOptions) -> bool {
@@ -16,7 +16,8 @@ pub fn stacked(recognizer: &dyn Recognizer, image: &OcrImage, lines: &[Line], op
     for line in lines {
         let text = characters(std::slice::from_ref(line));
         let Some(rect) = bounds(line) else { continue };
-        let high = rect[3] - rect[1] >= 2.0 * (rect[2] - rect[0]);
+        // A line whose words say which way they lie was read that way.
+        let high = rect[3] - rect[1] >= 2.0 * (rect[2] - rect[0]) && line.words.iter().all(|word| word.tilt.is_none());
         if high && text.iter().filter(|c| square(**c)).count() * 2 > text.len() {
             columns.push((text, rect));
         } else {
@@ -34,7 +35,7 @@ pub fn stacked(recognizer: &dyn Recognizer, image: &OcrImage, lines: &[Line], op
 }
 
 /// The text of `lines` without its spaces.
-fn characters(lines: &[Line]) -> Vec<char> {
+pub(crate) fn characters(lines: &[Line]) -> Vec<char> {
     lines.iter().flat_map(|line| &line.words).flat_map(|word| word.text.chars()).filter(|c| !c.is_whitespace()).collect()
 }
 
@@ -43,7 +44,7 @@ fn square(c: char) -> bool {
     matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3ffff}')
 }
 
-fn bounds(line: &Line) -> Option<[f32; 4]> {
+pub(crate) fn bounds(line: &Line) -> Option<[f32; 4]> {
     line.words.iter().map(|word| word.rect).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])
 }
 
@@ -56,7 +57,7 @@ fn same(recognizer: &dyn Recognizer, image: &OcrImage, rect: [f32; 4], text: &[c
 }
 
 /// How many characters `a` and `b` have in common, in the same order.
-fn in_both(a: &[char], b: &[char]) -> usize {
+pub(crate) fn in_both(a: &[char], b: &[char]) -> usize {
     let mut row = vec![0; b.len() + 1];
     for x in a {
         let mut before = 0;
@@ -71,7 +72,7 @@ fn in_both(a: &[char], b: &[char]) -> usize {
 
 /// The column `rect` of `image` cut into its `count` characters, and those set side by side on paper of the same colour;
 /// `None` when so many don't fit it, as where text hanging upside down on its side was hardly read.
-fn side_by_side(image: &OcrImage, rect: [f32; 4], count: usize) -> Option<OcrImage> {
+pub(crate) fn side_by_side(image: &OcrImage, rect: [f32; 4], count: usize) -> Option<OcrImage> {
     let (width, height) = (image.width() as usize, image.height() as usize);
     let clamp = |v: f32, most: usize| (v.max(0.0) as usize).min(most);
     let (left, right) = (clamp(rect[0], width), clamp(rect[2].ceil(), width));

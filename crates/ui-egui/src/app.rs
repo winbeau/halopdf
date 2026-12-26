@@ -787,6 +787,7 @@ impl HaloPdfApp {
         self.apply_text_of_put_down_tool(ctx);
         self.process_pending_edits(ctx);
         self.poll_export(ctx);
+        self.recognize_wanted_part(ctx);
         self.auto_ocr_scanned_page(ctx);
         self.poll_ocr(ctx);
         self.poll_optimize();

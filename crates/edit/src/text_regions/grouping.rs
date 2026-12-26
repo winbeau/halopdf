@@ -271,6 +271,18 @@ fn heads(above: &[usize], below: &[usize], lines: &[TextLine], gap: f64) -> bool
     body > 0.0 && least < f64::MAX && least > 1.3 * body && gap > 1.7 * most
 }
 
+/// Whether two rows recognized on a scan are copies of a slanted watermark, which says the same again and again; one that runs off
+/// the page says a part of it.
+fn copies(above: &[usize], below: &[usize], lines: &[TextLine]) -> bool {
+    let row = |row: &[usize]| {
+        let runs = || row.iter().filter_map(|i| lines.get(*i));
+        let slanted = runs().all(|line| invisible(line) && line.direction().1.abs() > 0.05);
+        slanted.then(|| runs().flat_map(|line| line.text.chars()).filter(|c| !c.is_whitespace()).collect::<String>())
+    };
+    let (Some(a), Some(b)) = (row(above), row(below)) else { return false };
+    !a.is_empty() && !b.is_empty() && (a.contains(&b) || b.contains(&a))
+}
+
 /// Whether `line` goes on in the middle of a row of Chinese or Japanese that `prev` begins. macOS writes a justified row in many
 /// text objects, each where the one before it ends; that writing has no spaces to tell that the row goes on.
 pub(super) fn run_on(prev: &TextLine, line: &TextLine) -> bool {
@@ -407,6 +419,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
             (!mixed || !(invisible(prev) || invisible(first)))
                 && (mixed || same_style(prev, first))
                 && same_plane(prev, first)
+                && !copies(prev_row, row, lines)
                 // The rewrite sets every row in the first one's horizontal scale. One it wrote can be off the others,
                 // as it fits the letters to the width they had: a hair, or more where the page had them spaced.
                 && (prev.origin.state.scale - first.origin.state.scale).abs() < if marked { 0.3 } else { 0.002 }
@@ -434,6 +447,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 italic: first.italic,
                 color: first.color,
                 rotation: first.rotation(),
+                frame: first.tilted(),
                 lines: Vec::new(),
                 rows: Vec::new(),
                 invisible: true,
@@ -463,6 +477,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
             block.spans.push((start..block.editor_text.len(), index));
             row_text.push_str(&line.text);
             block.invisible &= line.origin.state.render_mode == 3;
+            block.frame = block.frame.with([line.tilted()]);
             block.lines.push(index);
             prev_in_row = Some(line);
         }

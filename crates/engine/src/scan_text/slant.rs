@@ -1,4 +1,4 @@
-//! A line scanned askew is turned level to be read and changed, and only what changes is turned back onto
+//! A line that doesn't run level is turned level to be read and changed, and only what changes is turned back onto
 //! the page: the letters that stay keep the pixels the scan has.
 
 use super::BoxedRow;
@@ -7,10 +7,51 @@ use super::pixels::Picture;
 /// How far apart two pixels are when a change shows.
 const SHOWS: f32 = 1.5 / 255.0;
 
-/// How a page lies: everything on it is turned about `centre`.
+/// A page's pixels, from 0 to 1.
+pub(super) trait Pixels {
+    fn size(&self) -> (usize, usize);
+    fn colour(&self, i: usize) -> [f32; 3];
+}
+
+impl Pixels for Picture {
+    fn size(&self) -> (usize, usize) {
+        (self.w, self.h)
+    }
+
+    fn colour(&self, i: usize) -> [f32; 3] {
+        self.px[i]
+    }
+}
+
+/// A part of the page as it was scanned. It can be all of a large page, so its pixels are kept small.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Scan {
+    pub w: usize,
+    pub h: usize,
+    pub px: Vec<[u8; 3]>,
+}
+
+impl Scan {
+    pub(super) fn of(page: &Picture) -> Scan {
+        Scan { w: page.w, h: page.h, px: page.px.iter().map(|p| p.map(|v| (v * 255.0).round() as u8)).collect() }
+    }
+}
+
+impl Pixels for Scan {
+    fn size(&self) -> (usize, usize) {
+        (self.w, self.h)
+    }
+
+    fn colour(&self, i: usize) -> [f32; 3] {
+        self.px[i].map(|c| f32::from(c) / 255.0)
+    }
+}
+
+/// How a line lies on the scan: everything on it is turned about `centre`, which is at `own` on the level page.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Turn {
     centre: [f64; 2],
+    own: [f64; 2],
     cos: f64,
     sin: f64,
 }
@@ -19,7 +60,12 @@ impl Turn {
     /// Of a page whose lines fall by `slope`, down to across.
     pub(super) fn new(slope: f64, centre: [f64; 2]) -> Turn {
         let (sin, cos) = slope.atan().sin_cos();
-        Turn { centre, cos, sin }
+        Turn { centre, own: centre, cos, sin }
+    }
+
+    /// Of a line that runs `along` (one long); the corner of its level picture is at `corner` on the scan.
+    pub(super) fn along([cos, sin]: [f64; 2], corner: [f64; 2]) -> Turn {
+        Turn { centre: corner, own: [0.0; 2], cos, sin }
     }
 
     /// How much its lines fall, down to across.
@@ -29,20 +75,37 @@ impl Turn {
 
     /// Where a point of the level page is on the scan.
     pub(super) fn askew(&self, [x, y]: [f64; 2]) -> [f64; 2] {
-        let (x, y) = (x - self.centre[0], y - self.centre[1]);
+        let (x, y) = (x - self.own[0], y - self.own[1]);
         [self.centre[0] + x * self.cos - y * self.sin, self.centre[1] + x * self.sin + y * self.cos]
     }
 
     /// Where a point of the scan is on the level page.
-    fn level(&self, [x, y]: [f64; 2]) -> [f64; 2] {
+    pub(super) fn level(&self, [x, y]: [f64; 2]) -> [f64; 2] {
         let (x, y) = (x - self.centre[0], y - self.centre[1]);
-        [self.centre[0] + x * self.cos + y * self.sin, self.centre[1] - x * self.sin + y * self.cos]
+        [self.own[0] + x * self.cos + y * self.sin, self.own[1] - x * self.sin + y * self.cos]
     }
 
     /// The page made level.
-    pub(super) fn levelled(&self, page: &Picture) -> Picture {
-        let points = (0..page.h).flat_map(|y| (0..page.w).map(move |x| [x as f64 + 0.5, y as f64 + 0.5]));
-        Picture { w: page.w, h: page.h, px: points.map(|p| cubic(page, self.askew(p))).collect() }
+    pub(super) fn levelled(&self, page: &(impl Pixels + Sync)) -> Picture {
+        self.strip(page, page.size())
+    }
+
+    /// The part of the level page from its corner on that is `w` wide and `h` high.
+    pub(super) fn strip(&self, page: &(impl Pixels + Sync), (w, h): (usize, usize)) -> Picture {
+        let px = super::crew::map(w * h, |i| cubic(page, self.askew([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5])));
+        Picture { w, h, px }
+    }
+
+    /// The box around the part `[left, top, right, bottom]` of the level page on a scan of `w` by `h` pixels, and `more` around it.
+    pub(super) fn reach(&self, part: [usize; 4], more: f64, (w, h): (usize, usize)) -> [usize; 4] {
+        let [l, t, r, b] = part.map(|v| v as f64);
+        let corners = [[l, t], [r, t], [l, b], [r, b]].map(|p| self.askew(p));
+        let ends = |k: usize, max: usize| {
+            let (from, to) = corners.iter().map(|c| c[k]).fold((f64::MAX, f64::MIN), |(a, z), v| (a.min(v), z.max(v)));
+            [(from - more).floor(), (to + more).ceil()].map(|v| v.clamp(0.0, max as f64) as usize)
+        };
+        let ([x0, x1], [y0, y1]) = (ends(0, w), ends(1, h));
+        [x0, y0, x1, y1]
     }
 
     /// The boxes of a row's words on the level page. Theirs on the scan are level, around the whole of
@@ -61,13 +124,21 @@ impl Turn {
             .collect()
     }
 
-    /// `page` with what the level page `now` has that `was` hasn't, among the pixels `changed`; and which of
-    /// the page's pixels that changes.
-    pub(super) fn turned_back(&self, page: &Picture, was: &Picture, now: &Picture, changed: &[bool]) -> (Vec<[f32; 3]>, Vec<bool>) {
+    /// The part `within` of `page` with what the level page `now` has that `was` hasn't, among the pixels `changed`, all of them
+    /// in its part `own`; and which of its pixels that changes.
+    pub(super) fn turned_back(
+        &self,
+        within: [usize; 4],
+        own: [usize; 4],
+        page: &impl Pixels,
+        [was, now]: [&Picture; 2],
+        changed: &[bool],
+    ) -> (Vec<[f32; 3]>, Vec<bool>) {
         let differs = |i: usize| changed[i] && (0..3).any(|c| (was.px[i][c] - now.px[i][c]).abs() > SHOWS);
         // A pixel more on every side: ink that goes left some of itself between the pixels.
         let mut shows = vec![0.0f32; changed.len()];
-        for i in (0..changed.len()).filter(|i| differs(*i)) {
+        let looked_at = (own[1]..own[3]).flat_map(|y| (own[0]..own[2]).map(move |x| y * now.w + x));
+        for i in looked_at.filter(|i| differs(*i)) {
             let (x, y) = (i % now.w, i / now.w);
             for y in y.saturating_sub(1)..(y + 2).min(now.h) {
                 shows[y * now.w + x.saturating_sub(1)..y * now.w + (x + 2).min(now.w)].fill(1.0);
@@ -83,17 +154,33 @@ impl Turn {
             let row = |y: f64| at(ix, y) * (1.0 - fx) + at(ix + 1.0, y) * fx;
             row(iy) * (1.0 - fy) + row(iy + 1.0) * fy
         };
-        let points = (0..page.h).flat_map(|y| (0..page.w).map(move |x| [x as f64 + 0.5, y as f64 + 0.5]));
-        let turned = points.zip(&page.px).map(|(p, own)| {
-            let level = self.level(p);
-            let share = share(level);
-            if share <= 0.0 {
-                return (*own, false);
+        let wide = page.size().0;
+        let count = (within[2] - within[0]) * (within[3] - within[1]);
+        let (mut px, mut touched) = (Vec::with_capacity(count), vec![false; count]);
+        for y in within[1]..within[3] {
+            px.extend((within[0]..within[2]).map(|x| page.colour(y * wide + x)));
+            // Where this row of the page goes through the part of the level page.
+            let start = self.level([0.5, y as f64 + 0.5]);
+            let reach = |at: f64, by: f64, from: usize, to: usize| {
+                let (from, to) = (from as f64 - 2.0 - at, to as f64 + 2.0 - at);
+                if by.abs() < 1e-9 {
+                    return if from <= 0.0 && 0.0 <= to { (f64::MIN, f64::MAX) } else { (f64::MAX, f64::MIN) };
+                }
+                ((from / by).min(to / by), (from / by).max(to / by))
+            };
+            let (a, b) = (reach(start[0], self.cos, own[0], own[2]), reach(start[1], -self.sin, own[1], own[3]));
+            let (from, to) = (a.0.max(b.0).floor().max(within[0] as f64), a.1.min(b.1).ceil().min(within[2] as f64));
+            for x in from as usize..to.max(from) as usize {
+                let level = self.level([x as f64 + 0.5, y as f64 + 0.5]);
+                let share = share(level);
+                if share > 0.0 {
+                    let (at, new) = ((y - within[1]) * (within[2] - within[0]) + x - within[0], cubic(now, level));
+                    px[at] = [0, 1, 2].map(|c| px[at][c] * (1.0 - share) + new[c] * share);
+                    touched[at] = true;
+                }
             }
-            let new = cubic(now, level);
-            ([0, 1, 2].map(|c| own[c] * (1.0 - share) + new[c] * share), true)
-        });
-        turned.unzip()
+        }
+        (px, touched)
     }
 }
 
@@ -103,7 +190,8 @@ pub(super) fn around(row: &BoxedRow) -> [f64; 4] {
 }
 
 /// The colour of `page` at a point between its pixels, whose middles are at halves.
-fn cubic(page: &Picture, [x, y]: [f64; 2]) -> [f32; 3] {
+pub(super) fn cubic(page: &impl Pixels, [x, y]: [f64; 2]) -> [f32; 3] {
+    let (w, h) = page.size();
     let (x, y) = (x - 0.5, y - 0.5);
     let (ix, iy) = (x.floor(), y.floor());
     // Catmull and Rom's, which keeps edges as sharp as they are.
@@ -115,9 +203,9 @@ fn cubic(page: &Picture, [x, y]: [f64; 2]) -> [f32; 3] {
     let within = |v: f64, max: usize| v.clamp(0.0, max.saturating_sub(1) as f64) as usize;
     let mut sum = [0.0f32; 3];
     for (j, b) in down.into_iter().enumerate() {
-        let row = within(iy - 1.0 + j as f64, page.h) * page.w;
+        let row = within(iy - 1.0 + j as f64, h) * w;
         for (i, a) in across.into_iter().enumerate() {
-            let p = page.px[row + within(ix - 1.0 + i as f64, page.w)];
+            let p = page.colour(row + within(ix - 1.0 + i as f64, w));
             (0..3).for_each(|c| sum[c] += a * b * p[c]);
         }
     }
@@ -159,7 +247,7 @@ mod tests {
         let mut now = level.clone();
         let changed: Vec<bool> = (0..200 * 80).map(|i| ((i % 200) as f64 + 0.5 - at[0]).hypot((i / 200) as f64 + 0.5 - at[1]) < 9.0).collect();
         now.px.iter_mut().zip(&changed).filter(|(_, c)| **c).for_each(|(p, _)| *p = [0.9; 3]);
-        let (back, touched) = turn.turned_back(&scan, &level, &now, &changed);
+        let (back, touched) = turn.turned_back([0, 0, 200, 80], [0, 0, 200, 80], &scan, [&level, &now], &changed);
         let clean = page(false);
         for (i, ((back, touched), (scan, clean))) in back.iter().zip(&touched).zip(scan.px.iter().zip(&clean.px)).enumerate() {
             assert!(*touched || back == scan, "{i}");

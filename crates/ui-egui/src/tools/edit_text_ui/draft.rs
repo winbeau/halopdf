@@ -4,15 +4,16 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use egui::{Color32, CornerRadius, Pos2, Rect, Response, Shape, Vec2, vec2};
+use egui::epaint::TextShape;
+use egui::{Color32, CornerRadius, Pos2, Rect, Response, Shape, Stroke, Vec2, vec2};
 use halopdf_behavior::{Input, Sense};
 use halopdf_ui::contract::{Access, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, Role};
 use halopdf_ui::fonts::FontRef;
 use halopdf_ui::primitives::FacesCx;
 use halopdf_ui::style::{ComponentStyle, Metrics, StyleCx};
 
-use super::LineEditor;
 use super::layout::{color32, editor_fill, editor_galley, editor_job, source_faces, typed_faces};
+use super::{LineEditor, TextFrame};
 
 /// The style of the paragraph's paint: it paints the document's own colours and nothing of the theme.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
@@ -22,7 +23,7 @@ pub struct ParagraphPaintStyle {
     metrics: Metrics,
 }
 
-/// The open paragraph laid out for this pass.
+/// The open paragraph laid out for this pass, in the coordinates of its own.
 struct Laid {
     faces: BTreeMap<String, FontRef>,
     width: f32,
@@ -39,7 +40,8 @@ pub(super) struct ParagraphCoverOutput {
     pub(super) width: f32,
     /// The changed text no longer fits the source box.
     pub(super) overflow: bool,
-    /// Where the editor's text shows: the draft's extent, with the measured extent of the paragraph's draft.
+    /// Where the editor's text shows: the draft's extent, with the measured extent of the paragraph's draft, in the coordinates of
+    /// the paragraph's own.
     pub(super) live: Rect,
 }
 
@@ -65,7 +67,7 @@ pub(super) struct ParagraphCover<'a> {
     scale: f32,
     /// The widest a one-row draft grows, in screen pixels.
     room: f32,
-    /// The measured extent of this paragraph's draft on screen, once the textless page has measured it.
+    /// The measured extent of this paragraph's draft in the coordinates of its own, once the textless page has measured it.
     draft_rect: Option<Rect>,
     cover: bool,
     laid: Option<Laid>,
@@ -138,7 +140,13 @@ impl Component for ParagraphCover<'_> {
         // that is ready, a cover over the entire source box, including lines the draft no longer occupies, so
         // shrinking the text never exposes a copy.
         let fill = editor_fill(color32(self.ed.look.color));
-        ui.content_painter(cx).data_shapes([Shape::rect_filled(self.ed.rect.expand(1.0).union(live), CornerRadius::ZERO, fill)]);
+        let cover = TextFrame { rect: self.ed.rect.expand(1.0).union(live), slant: self.ed.slant };
+        let shape = if cover.is_level() {
+            Shape::rect_filled(cover.rect, CornerRadius::ZERO, fill)
+        } else {
+            Shape::convex_polygon(cover.corners().to_vec(), fill, Stroke::NONE)
+        };
+        ui.content_painter(cx).data_shapes([shape]);
     }
 
     fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {
@@ -160,15 +168,22 @@ pub(super) struct ParagraphText {
     #[common]
     common: Common,
     origin: Pos2,
+    /// How far it is turned about `origin`, clockwise in radians.
+    angle: f32,
     galley: Arc<egui::Galley>,
     color: Color32,
     /// The lines drawn along its letters, from `origin`.
     lines: Vec<Shape>,
 }
 
+/// The text `galley` from `at` on, turned by `angle` about it.
+pub(super) fn text_shape(at: Pos2, angle: f32, galley: Arc<egui::Galley>, color: Color32) -> Shape {
+    Shape::Text(TextShape::new(at, galley, color).with_angle(angle))
+}
+
 impl ParagraphText {
-    pub(super) fn new(origin: Pos2, galley: Arc<egui::Galley>, color: Color32, lines: Vec<Shape>) -> Self {
-        ParagraphText { common: Common::new(), origin, galley, color, lines }
+    pub(super) fn new(origin: Pos2, angle: f32, galley: Arc<egui::Galley>, color: Color32, lines: Vec<Shape>) -> Self {
+        ParagraphText { common: Common::new(), origin, angle, galley, color, lines }
     }
 }
 
@@ -201,7 +216,7 @@ impl Component for ParagraphText {
             line.translate(self.origin.to_vec2());
             line
         });
-        ui.content_painter(cx).data_shapes(std::iter::once(Shape::galley(self.origin, Arc::clone(&self.galley), self.color)).chain(lines));
+        ui.content_painter(cx).data_shapes(std::iter::once(text_shape(self.origin, self.angle, Arc::clone(&self.galley), self.color)).chain(lines));
     }
 
     fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {

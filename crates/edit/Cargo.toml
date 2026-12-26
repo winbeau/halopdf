@@ -13,6 +13,7 @@ halopdf-annot = { workspace = true }
 halopdf-cos = { workspace = true }
 halopdf-content = { workspace = true }
 halopdf-fonts = { workspace = true }
+halopdf-geom = { workspace = true }
 halopdf-model = { workspace = true }
 thiserror = { workspace = true }
 # A backdrop copy's tag records a hash of the operators before the fill it turned off (backdrop.rs).

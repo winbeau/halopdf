@@ -9,7 +9,8 @@ use halopdf_pages::ui::{PageBody, PlacedPage, TextSelection, TextSpan};
 use halopdf_ui::canvas_controls::SelectionOutline;
 use halopdf_ui::contract::Show as _;
 
-use super::{EDGE_REACH, ROOM, blocks_of, doc_rect, has_edges, open_by_click, open_editor, paragraph_box, rect_path, user_box};
+use super::slant::user_at;
+use super::{EDGE_REACH, ROOM, TextFrame, blocks_of, lines_of, open_by_click, open_editor, paragraph_box, paragraph_boxes, text_at};
 use crate::QuickTool;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
@@ -55,8 +56,8 @@ impl Stroke {
     }
 }
 
-/// Forgets a press whose paragraph neither is open nor will be: its edit was refused, it became part of another one, or it
-/// lies on its side.
+/// Forgets a press whose paragraph neither is open nor will be: its edit was refused, it became part of another one, or its
+/// page has to be turned first.
 pub(super) fn settle(session: &mut PageSession) {
     let Some(stroke) = session.stroke else { return };
     let open = session.line_editor.as_ref().is_some_and(|ed| (ed.page, ed.block) == (stroke.page, stroke.block));
@@ -65,15 +66,20 @@ pub(super) fn settle(session: &mut PageSession) {
     }
 }
 
-/// Where a press at the closed paragraph `i` of `boxes` reaches: its box and the reach of its edges
-/// ([`EDGE_REACH`]). Where that reach runs toward another box, it ends
+/// Where a press at the closed paragraph `i` of `boxes` reaches, in the coordinates of its own: its box and the reach of its
+/// edges ([`EDGE_REACH`]). Where that reach runs toward another box of text that runs the same way, it ends
 /// halfway between them: of two boxes the pointer is level with the nearer one, and the arena's own
 /// tie rule (the nearest centre) would not say that.
-fn reach_of(boxes: &[Rect], i: usize) -> Rect {
-    let Some(b) = boxes.get(i).copied() else { return Rect::NOTHING };
+fn reach_of(boxes: &[TextFrame], i: usize) -> Rect {
+    let Some(own) = boxes.get(i).copied() else { return Rect::NOTHING };
+    let b = own.rect;
     let mut reach = b.expand(EDGE_REACH);
     for (j, other) in boxes.iter().enumerate() {
-        if j == i || other.right() + EDGE_REACH < reach.left() || other.left() - EDGE_REACH > reach.right() {
+        if j == i || !own.runs_with(*other) {
+            continue;
+        }
+        let other = other.within(own.slant);
+        if other.right() + EDGE_REACH < reach.left() || other.left() - EDGE_REACH > reach.right() {
             continue;
         }
         if other.top() >= b.bottom() {
@@ -97,11 +103,6 @@ fn reach_of(boxes: &[Rect], i: usize) -> Rect {
     reach
 }
 
-/// `rect` with its sides for its top and bottom: the rows of a page that lies on its side run down the screen.
-fn turned(rect: Rect) -> Rect {
-    Rect { min: egui::pos2(rect.min.y, rect.min.x), max: egui::pos2(rect.max.y, rect.max.x) }
-}
-
 /// Where a paragraph's frame begins, from its box inward (screen pixels): at the line itself under Edit text, whose frame
 /// reaches out from there, and at the letters under Add text, whose presses beside the box start a new text.
 fn frame_inside(tool: QuickTool) -> Option<f32> {
@@ -113,17 +114,16 @@ fn frame_inside(tool: QuickTool) -> Option<f32> {
 }
 
 /// Whether `at` is on the frame of the paragraph box `b`, which begins `inside` it, rather than on its letters: above or below
-/// them on an upright page, where the sides set the width, else anywhere around them.
-fn on_frame(b: Rect, inside: f32, upright: bool, at: Pos2) -> bool {
-    let letters = b.shrink(inside);
-    if upright { !letters.y_range().contains(at.y) } else { !letters.contains(at) }
+/// them as the text runs, where its sides set the width.
+fn on_frame(b: TextFrame, inside: f32, at: Pos2) -> bool {
+    !b.rect.shrink(inside).y_range().contains(b.slant.own(at).y)
 }
 
 /// Whether `at` is at a side of the paragraph box `b`, which sets its width: beside its letters, the first and the last of which
 /// are text to their very edge.
-pub(super) fn at_side(b: Rect, at: Pos2) -> bool {
-    let letters = b.shrink(ROOM.min(b.width() / 4.0) + 0.05);
-    b.expand(EDGE_REACH).contains(at) && !letters.x_range().contains(at.x)
+pub(super) fn at_side(b: TextFrame, at: Pos2) -> bool {
+    let letters = b.rect.shrink(ROOM.min(b.rect.width() / 4.0) + 0.05);
+    b.expand(EDGE_REACH).contains(at) && !letters.x_range().contains(b.slant.own(at).x)
 }
 
 /// The parts of Edit text's closed paragraphs on `page`: one for each, over its box and its edges'
@@ -148,9 +148,10 @@ pub(crate) fn page_parts(
     let held = session.stroke.filter(|stroke| stroke.page == page && !stroke.released).and_then(|stroke| stroke.part);
     let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block).filter(|open| held != Some(*open));
     let blocks = blocks_of(session, doc, page);
-    let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, info, page, l.rect)).collect();
-    let upright = has_edges(info, page);
-    let sideways: Vec<Rect> = if upright { Vec::new() } else { boxes.iter().copied().map(turned).collect() };
+    let boxes = paragraph_boxes(&xf, info, page, &blocks);
+    // Where texts lie over each other, as a watermark over the words of a page, the one the pointer means is on top.
+    let lines = lines_of(session, doc, page);
+    let meant = pointer.and_then(|at| text_at(&xf, info, page, (&blocks, &boxes, &lines), at));
     let tight = tool == QuickTool::AddText || painting;
     let frame = frame_inside(tool).filter(|_| !painting && movable(session, page));
     let mut parts: Vec<PagePart> = blocks
@@ -160,23 +161,20 @@ pub(crate) fn page_parts(
         .filter(|(block, _)| Some(*block) != open)
         .filter_map(|(block, (text, &bounds))| {
             let frame = frame.filter(|_| !text.invisible);
-            let reach = match (tight, upright) {
-                (true, _) => bounds,
-                (false, true) => reach_of(&boxes, block),
-                (false, false) if frame.is_some() => turned(reach_of(&sideways, block)),
-                (false, false) => bounds,
-            };
-            let reach = reach.intersect(placed.rect);
-            if !reach.is_positive() {
-                return None;
-            }
-            let shape = if frame.is_some() || tight || !upright { HitShape::Rect(reach) } else { beside_corners(bounds, reach) };
+            let reach = bounds.with(if tight { bounds.rect } else { reach_of(&boxes, block) });
+            let whole = reach.shape(placed.rect)?;
+            let shape = if frame.is_some() || tight { whole } else { beside_corners(bounds, reach, placed.rect)? };
             let cursor = match pointer {
                 _ if painting => CursorIcon::Crosshair,
-                Some(at) if reach.contains(at) && frame.is_some_and(|inside| on_frame(bounds, inside, upright, at)) => CursorIcon::Move,
+                Some(at) if reach.contains(at) && placed.rect.contains(at) && frame.is_some_and(|inside| on_frame(bounds, inside, at)) => {
+                    CursorIcon::Move
+                }
                 _ => CursorIcon::Text,
             };
-            Some(PagePart::new(Owner::Paragraph { block }, page, shape, PageLayer::Text).cursor(cursor))
+            // One that the pointer isn't on the text of leaves it to the others.
+            let order = if meant == Some(block) { blocks.len() } else { block };
+            let part = PagePart::new(Owner::Paragraph { block }, page, shape, PageLayer::Text).cursor(cursor);
+            Some(part.stacked(u32::try_from(order).unwrap_or(u32::MAX)))
         })
         .collect();
     // The paragraph pressed can be gone by its number: the edit it waits for made two others one.
@@ -187,27 +185,30 @@ pub(crate) fn page_parts(
 }
 
 /// The shape of a paragraph that has no frame: its box `bounds`, and at its sides all of `reach`, but none of it above and
-/// below the rest.
-fn beside_corners(bounds: Rect, reach: Rect) -> HitShape {
-    let inner = (bounds.width() / 4.0).min(EDGE_REACH);
-    let left = (bounds.left() + inner).clamp(reach.left(), reach.right());
-    let right = (bounds.right() - inner).clamp(reach.left(), reach.right());
-    let top = bounds.top().clamp(reach.top(), reach.bottom());
-    let bottom = bounds.bottom().clamp(reach.top(), reach.bottom());
-    HitShape::Polygon(vec![
-        egui::pos2(reach.left(), reach.top()),
-        egui::pos2(left, reach.top()),
+/// below the rest. What is beside the page at `page` isn't part of it.
+fn beside_corners(bounds: TextFrame, reach: TextFrame, page: Rect) -> Option<HitShape> {
+    let reach = if reach.is_level() { reach.with(reach.rect.intersect(page)) } else { reach };
+    let (b, r) = (bounds.rect, reach.rect);
+    let inner = (b.width() / 4.0).min(EDGE_REACH);
+    let left = (b.left() + inner).clamp(r.left(), r.right());
+    let right = (b.right() - inner).clamp(r.left(), r.right());
+    let top = b.top().clamp(r.top(), r.bottom());
+    let bottom = b.bottom().clamp(r.top(), r.bottom());
+    let corners = [
+        egui::pos2(r.left(), r.top()),
+        egui::pos2(left, r.top()),
         egui::pos2(left, top),
         egui::pos2(right, top),
-        egui::pos2(right, reach.top()),
-        egui::pos2(reach.right(), reach.top()),
-        egui::pos2(reach.right(), reach.bottom()),
-        egui::pos2(right, reach.bottom()),
+        egui::pos2(right, r.top()),
+        egui::pos2(r.right(), r.top()),
+        egui::pos2(r.right(), r.bottom()),
+        egui::pos2(right, r.bottom()),
         egui::pos2(right, bottom),
         egui::pos2(left, bottom),
-        egui::pos2(left, reach.bottom()),
-        egui::pos2(reach.left(), reach.bottom()),
-    ])
+        egui::pos2(left, r.bottom()),
+        egui::pos2(r.left(), r.bottom()),
+    ];
+    reach.points(&corners, page)
 }
 
 /// Whether a drag may move a paragraph on `page`: not while a paragraph there is open for typing, nor
@@ -220,9 +221,15 @@ fn movable(session: &PageSession, page: usize) -> bool {
 /// paragraph's number belongs to the document where the press began: after an edit it may name another one, which the press
 /// isn't on. Recognized text has no frame: it lies unseen over the picture of its words, and moved alone it would be found and
 /// copied elsewhere.
-fn frame_at(doc: &Document, xf: &PageXform, page: usize, block: Option<&halopdf_engine::TextBlock>, (inside, start): (f32, Pos2)) -> Option<Rect> {
-    let b = paragraph_box(xf, &doc.info, page, block.filter(|block| !block.invisible)?.rect);
-    (b.expand(EDGE_REACH).contains(start) && on_frame(b, inside, has_edges(&doc.info, page), start)).then_some(b)
+fn frame_at(
+    doc: &Document,
+    xf: &PageXform,
+    page: usize,
+    block: Option<&halopdf_engine::TextBlock>,
+    (inside, start): (f32, Pos2),
+) -> Option<TextFrame> {
+    let b = paragraph_box(xf, &doc.info, page, block.filter(|block| !block.invisible)?);
+    (b.expand(EDGE_REACH).contains(start) && on_frame(b, inside, start)).then_some(b)
 }
 
 /// A press on a paragraph's part. On its letters it opens the paragraph (or, when another has changes, applies that one and
@@ -272,12 +279,10 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &Document, press: 
 }
 
 /// Follows a drag over text under Edit text, from `from` to `to` in the view space of `page`. One that goes on into another
-/// paragraph selects on the page what lies between, as does one on a page that lies on its side, whose rows the open paragraph's
-/// editor doesn't follow; once `released`, that is the Select tool's selection. Whether it is one. Text that was typed stays in its
+/// paragraph selects on the page what lies between; once `released`, that is the Select tool's selection. Whether it is one. Text that was typed stays in its
 /// paragraph, and so does the selection then.
 pub(super) fn go_over(session: &mut PageSession, doc: &Document, page: usize, (from, to): ((f32, f32), (f32, f32)), released: bool) -> bool {
     let typed = session.line_editor.as_ref().is_none_or(|ed| ed.page != page || ed.has_changes());
-    let turned = !has_edges(&doc.info, page);
     let mut over = || {
         let text = session.texts.get(&page)?.clone();
         let (first, last) = (text.nearest(from.0, from.1)?, text.nearest(to.0, to.1)?);
@@ -286,7 +291,7 @@ pub(super) fn go_over(session: &mut PageSession, doc: &Document, page: usize, (f
         let block = |glyph: usize| (glyph..text.glyphs.len()).chain((0..glyph).rev()).find_map(|glyph| letters.block_of(glyph));
         let (own, other) = (block(first)?, block(last)?);
         let kept = doc.text_blocks(page).get(own).is_some_and(|own| own.invisible);
-        ((own != other || turned) && first != last && !kept).then(|| TextSelection::new(page, TextSpan::run(first, page, last)))
+        (own != other && first != last && !kept).then(|| TextSelection::new(page, TextSpan::run(first, page, last)))
     };
     session.text.selection = if typed { None } else { over() };
     let is_one = session.text.selection.is_some();
@@ -307,7 +312,7 @@ fn stroke_at(page: usize, block: usize, phase: &PressPhase, xf: &PageXform) -> O
 fn frame_press(
     session: &mut PageSession,
     doc: &Document,
-    (page, block, b): (usize, usize, Rect),
+    (page, block, b): (usize, usize, TextFrame),
     phase: &PressPhase,
     xf: &PageXform,
 ) -> Option<Edit> {
@@ -317,10 +322,10 @@ fn frame_press(
         return None;
     }
     let delta = *pos - start.origin;
-    doc.info.pages.get(page)?;
+    let info = doc.info.pages.get(page)?;
     // Translation must keep the selected source operators. Rewriting unchanged text
     // would also remove unrelated paragraphs that now overlap this one (#594).
-    let (from, to) = (user_box(xf, &doc.info, page, b), user_box(xf, &doc.info, page, b.translate(delta)));
+    let [from, to] = [b, b.moved(delta)].map(|b| user_at(xf, info, b.corners()[0]));
     (delta != Vec2::ZERO).then(|| Edit::MoveObjects {
         page,
         objects: vec![ObjectTarget { kind: ObjectKind::Text, index: block }],
@@ -344,6 +349,6 @@ pub(super) fn draw_move(
     let Some(xf) = session.page_xform(page, geo).filter(|_| movable(session, page)) else { return };
     let Some(inside) = frame_inside(tool) else { return };
     let Some(b) = frame_at(doc, &xf, page, blocks.get(block), (inside, start.origin)) else { return };
-    let path = [rect_path(doc_rect(&body.view, b.translate(*pos - start.origin)))];
+    let path = [b.moved(*pos - start.origin).path(&body.view)];
     let _ = SelectionOutline::solid(tl!("Edit text & images").to_string(), &path).show_at(ui, body.rect);
 }

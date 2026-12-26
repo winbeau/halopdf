@@ -1,1 +1,4 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/ui-egui::test::it	home::one_click_selects_two_open_and_so_does_the_button	one click opens a file now: one_click_opens_a_file_and_two_open_it_once and a_right_click_on_a_file_only_selects_it
+crates/ui-egui::test::it	home::a_new_card_is_selected_by_a_click_and_started_by_two_or_the_button_or_enter	one click starts a card now: a_new_card_is_started_by_one_click_by_two_once_and_by_enter
+crates/ui-egui::test::it	folders::double_clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent	one click opens a file now: clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent
