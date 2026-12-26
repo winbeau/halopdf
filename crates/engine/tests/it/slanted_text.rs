@@ -105,7 +105,11 @@ fn a_part_of_slanted_text_takes_a_format() {
         assert_eq!(red, "report", "{angle}: {lines:?}");
         let (_, now) = with(&s, id, "report");
         assert!(near(&now.frame.origin, &own.frame.origin, 0.05) && near(&now.frame.size, &own.frame.size, 0.1), "{angle}: {:?}", now.frame);
-        assert!(now.decor.iter().any(|(range, decor)| decor.underline && own.editor_text.get(range.clone()) == Some("report")), "{angle}: {:?}", now.decor);
+        assert!(
+            now.decor.iter().any(|(range, decor)| decor.underline && own.editor_text.get(range.clone()) == Some("report")),
+            "{angle}: {:?}",
+            now.decor
+        );
     }
 }
 

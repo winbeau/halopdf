@@ -104,6 +104,21 @@ fn outlines(h: &App) -> Vec<f32> {
     out
 }
 
+/// The lines of two ends that are drawn: a caret is one, from the top of its row to the bottom.
+fn lines(h: &App) -> Vec<[Pos2; 2]> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<[Pos2; 2]>) {
+        match shape {
+            egui::Shape::Vec(all) => all.iter().for_each(|shape| walk(shape, out)),
+            egui::Shape::LineSegment { points, .. } => out.push(*points),
+            egui::Shape::Path(path) if !path.closed && path.points.len() == 2 => out.push([path.points[0], path.points[1]]),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    h.output().shapes.iter().for_each(|clipped| walk(&clipped.shape, &mut out));
+    out
+}
+
 /// The file `bytes` with Edit text on and all of its page in view.
 fn whole_page(bytes: Vec<u8>) -> App {
     let mut h = harness_of(bytes);
@@ -137,6 +152,16 @@ fn slanted_text_is_clicked_typed_in_and_undone() {
             let turn = way.angle().to_degrees();
             let along = |found: &f32| ((found - turn + 90.0).rem_euclid(180.0) - 90.0).abs() < 1.0;
             assert!(outlines(&h).iter().any(along), "{case}: {:?} for {turn}", outlines(&h));
+            // The caret stands across them, where the letter starts, and an input method shows its words there.
+            let across = |[top, bottom]: &[Pos2; 2]| {
+                let (long, middle) = (*bottom - *top, *top + (*bottom - *top) / 2.0);
+                long.length() > 4.0
+                    && (long.normalized() - way.rot90()).length().min((long.normalized() + way.rot90()).length()) < 0.02
+                    && middle.distance(at) < 0.3 * long.length() + 1.0
+            };
+            assert!(lines(&h).iter().any(across), "{case}: {:?} at {at:?}", lines(&h));
+            let ime = h.output().platform_output.ime.as_ref().expect("the text takes an input method").cursor_rect;
+            assert!(ime.expand(3.0).contains(at), "{case}: {ime:?} for {at:?}");
             typed(&mut h, "side ");
             assert_eq!((open(&h).as_deref(), caret(&h)), (Some("Along side the slant"), 11), "{case}");
             key(&mut h, CMD, Key::Enter);

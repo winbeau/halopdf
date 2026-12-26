@@ -158,18 +158,19 @@ impl Level {
             Err(several) => Object::Array(several),
         });
         let own = self.own;
-        self.cos.update_dict(page.obj, |page| {
-            for (key, value) in own {
-                match value {
-                    Some(value) => page.set(key.to_vec(), value),
-                    None => drop(page.remove(key)),
+        self.cos
+            .update_dict(page.obj, |page| {
+                for (key, value) in own {
+                    match value {
+                        Some(value) => page.set(key.to_vec(), value),
+                        None => drop(page.remove(key)),
+                    }
                 }
-            }
-            if let Some(contents) = changed {
-                page.set(b"Contents".to_vec(), contents);
-            }
-        })
-        .map_err(|_| lost())?;
+                if let Some(contents) = changed {
+                    page.set(b"Contents".to_vec(), contents);
+                }
+            })
+            .map_err(|_| lost())?;
         Ok(self.cos)
     }
 
