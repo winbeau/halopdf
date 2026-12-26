@@ -147,7 +147,8 @@ fn slanted_text_is_selected_with_the_pointer_and_the_keys() {
         let ([from, to], before) = ([6, 9].map(|n| letter(&h, "slant", n).0), blocks(&h));
         drag(&mut h, from, to);
         assert_eq!(selected(&h), "the", "{case}: a drag over closed text");
-        let ([from, to], _) = ([15, 10].map(|n| letter(&h, "slant", n).0), ());
+        let [from, to] = [15, 10].map(|n| letter(&h, "slant", n).0);
+        eprintln!("DBG {case}: from {from:?} view {:?} page {:?}", h.state().views[0].viewport_rect(), h.state().views[0].page_screen_rect(0));
         drag(&mut h, from, to);
         assert_eq!(selected(&h), "slant", "{case}: and back, in open text");
         assert_eq!((blocks(&h), depth(&h)), (before, 0), "{case}: nothing moved");

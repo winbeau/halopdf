@@ -921,8 +921,8 @@ mod tests {
         assert_eq!(depth(&h), before);
     }
 
-    /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; the
-    /// next one selects the picture.
+    /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; nor does
+    /// the next one select the picture, which is the page. A right-click still does.
     #[test]
     fn a_click_on_the_scan_leaves_the_phrase() {
         let mut h = scanned(files(), |words| words);
@@ -935,7 +935,37 @@ mod tests {
         let session = &h.state().views[0].session;
         assert!(session.line_editor.is_none() && session.image_selection.is_none());
         click(&mut h, at);
-        assert!(h.state().views[0].session.image_selection.is_some());
+        assert!(h.state().views[0].session.image_selection.is_none() && !says(&h, UNREAD), "there is nothing on the paper");
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() });
+            h.run_steps(2);
+        }
+        assert!(h.state().views[0].session.image_selection.is_some(), "for its menu");
+    }
+
+    const UNREAD: &str = "No text was recognized here.";
+
+    /// A click on a word that wasn't recognized says so and selects nothing; its button has that part of the page read again.
+    #[test]
+    fn a_click_on_a_word_that_was_not_recognized_says_so() {
+        use egui_kittest::kittest::Queryable;
+        let mut h = scanned(files(), |mut words| {
+            words.pop();
+            words
+        });
+        let (over, beside) = (screen(&h, 560.0, 138.0), screen(&h, 450.0, 280.0));
+        click(&mut h, over);
+        assert!(says(&h, UNREAD) && h.state().views[0].session.image_selection.is_none() && h.state().views[0].session.line_editor.is_none());
+        let unread = h.state().views[0].session.unread.expect("what was clicked");
+        let [left, top, right, bottom] = unread.part((SIZE[0] as f32, SIZE[1] as f32));
+        assert!((left, right) == (0.0, SIZE[0] as f32) && top < BASE as f32 - 40.0 && bottom > BASE as f32 + 10.0, "all of its row");
+        // A click on the paper takes the note away.
+        click(&mut h, beside);
+        assert!(!says(&h, UNREAD));
+        click(&mut h, over);
+        h.get_by_label("Recognize this part again").click();
+        h.run_steps(3);
+        assert!(!says(&h, UNREAD), "it is being read, or the reason why not is told");
     }
 
     /// Save asked for while the scan is still being read is done once it is: the file has the new text. Meanwhile

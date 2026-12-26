@@ -816,7 +816,7 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         }
         end = pos;
     }
-    (session.lying, session.open_reread) = (None, None);
+    (session.lying, session.open_reread, session.unread) = (None, None, None);
     // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
     // It does no more than that when there is text to apply.
     if session.line_editor.is_some() {
@@ -835,6 +835,11 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         // The caret goes where the click is, once the paragraph is there, and what a drag went over is selected.
         session.stroke = Some(Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin), xf.screen_to_view(end)));
         return Some(Edit::PrepareText { page });
+    }
+    let scan = press.phase.is_click() && doc.page_images(page).get(index).is_some_and(|image| super::unread::is_scan(session, doc, page, image));
+    if scan && let Some(xf) = &xf {
+        super::unread::click(session, doc, page, xf.screen_to_view(start.origin));
+        return None;
     }
     let waiting = xf.and_then(|xf| waiting_for_text(session, doc, page, &xf, start.origin));
     session.image_selection = Some(ImageSelection { waiting, ..ImageSelection::at(page, index) });

@@ -238,6 +238,40 @@ impl Document {
         })?
     }
 
+    /// Whether something is drawn close to `at`, a point of `page` as it is seen (points from its left and top), that is darker
+    /// than the paper around it.
+    pub fn shows_ink_at(&self, page: usize, at: [f32; 2]) -> bool {
+        /// How large the part looked at is, in points either way, and how close the ink has to be.
+        const AROUND: f32 = 16.0;
+        const CLOSE: f32 = 5.0;
+        const SCALE: f32 = 2.0;
+        /// How much darker than paper, of 255: more than paper differs from itself where it was scanned.
+        const DARKER: f32 = 28.0;
+        let Some(info) = self.info.pages.get(page) else { return false };
+        let ends = [[at[0], info.width], [at[1], info.height]].map(|[at, most]| {
+            let [from, to] = [at - AROUND, at + AROUND].map(|v| v.clamp(0.0, most) * SCALE);
+            [from.floor() as u32, to.ceil() as u32]
+        });
+        let [[x0, x1], [y0, y1]] = ends;
+        if x1 <= x0 || y1 <= y0 {
+            return false;
+        }
+        let tile = Tile { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        let request = RenderRequest { page, tile: Some(tile), scale: SCALE, ..Default::default() };
+        let Ok(drawn) = guard(|| PageRenderer::new(self.display.clone(), self.config.clone()).render(request)) else { return false };
+        let light = |p: &[u8; 4]| 0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2]);
+        let pixels: Vec<f32> = drawn.rgba.as_chunks::<4>().0.iter().map(light).collect();
+        let mut sorted = pixels.clone();
+        sorted.sort_by(f32::total_cmp);
+        // Letters leave more of their surroundings light than dark.
+        let Some(paper) = sorted.get(sorted.len() * 3 / 4) else { return false };
+        let close = |i: usize| {
+            let (x, y) = (i as u32 % drawn.width.max(1) + x0, i as u32 / drawn.width.max(1) + y0);
+            (x as f32 / SCALE - at[0]).hypot(y as f32 / SCALE - at[1]) <= CLOSE
+        };
+        pixels.iter().enumerate().any(|(i, light)| paper - light > DARKER && close(i))
+    }
+
     /// Embedded source faces for a text editor, bounded and validated as sfnt programs.
     /// This is read-only; no source font is installed or exported.
     pub fn text_editor_fonts(&self, page: usize) -> Vec<halopdf_edit::text::TextEditorFont> {

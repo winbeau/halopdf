@@ -43,6 +43,7 @@ mod scan;
 mod sideways;
 mod slant;
 mod typing;
+mod unread;
 
 pub(crate) use background::TextBackground;
 use draft::{ParagraphCover, ParagraphText};
@@ -64,6 +65,7 @@ use slant::Slant;
 pub(crate) use slant::{TextFrame, text_at};
 pub(crate) use typing::Look;
 use typing::{Dressed, Typing};
+pub(crate) use unread::Unread;
 
 /// What an edit box shows text for: a page paragraph, or text added in this session.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -1242,6 +1244,7 @@ pub(crate) fn paragraph_controls(
         }
     }
     let edit = edit.or_else(|| editor_session(ui, body, session, doc, geo)).or_else(|| sideways::ask(ui, body, session, doc, geo));
+    unread::note(ui, body, session, doc, geo);
     if session.brush.on && ui.rect_contains_pointer(body.rect) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
@@ -1777,7 +1780,8 @@ fn editor_session(
     let (faces, width) = (laid.faces, laid.width);
     let text = scan.placed.as_ref().or(letters.as_ref()).map_or(own.with(laid.live), |placed| xf.view_frame(&placed.frame(), placed.bounds()));
     let live = text.bounds();
-    let frame = [text.expand(2.0).path(&body.view)];
+    let framed = text.expand(ROOM);
+    let frame = [framed.path(&body.view)];
     let _ = SelectionOutline::solid(tl!("Text editing line").to_string(), &frame).show_at(ui, page_clip);
     ed.overflow = laid.overflow && !scan.redraws();
     // An editor entirely outside its page has no visible or interactive area.
@@ -1785,8 +1789,9 @@ fn editor_session(
     if !shown.is_positive() {
         return None;
     }
-    // Beside slanted text, in the box round it, a press is for what lies there.
-    let editor_rect = if under.is_none_or(|under| text.contains(under.at) && !under.other) { shown } else { off(shown, text) };
+    // Beside the frame of slanted text, in the box round it, a press is for what lies there.
+    let beside = under.is_some_and(|under| under.other || !framed.contains(under.at));
+    let editor_rect = if beside { off(shown, text) } else { shown };
     let len = ed.text.chars().count();
     let mut selection = ed.selection.map_or_else(|| TextSelection::caret_at(len), |s| TextSelection::new(s.anchor.min(len), s.caret.min(len)));
     let origin = ed.rect.min;
@@ -1862,7 +1867,7 @@ fn editor_session(
         ed.focus = true;
     }
     let held = output.response.is_pointer_button_down_on();
-    if drag_goes_out(&ctx, session, doc, page, (&xf, text), held) {
+    if drag_goes_out(&ctx, session, doc, page, (&xf, framed), held) {
         return None;
     }
     let ed = session.line_editor.as_mut()?;

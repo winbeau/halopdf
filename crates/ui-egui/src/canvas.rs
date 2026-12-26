@@ -380,6 +380,8 @@ pub struct PageSession {
     pub(crate) reread: Option<crate::edit_text_ui::Reread>,
     /// The page is being read again: the text that was clicked opens then.
     pub(crate) open_reread: Option<crate::edit_text_ui::Reread>,
+    /// A click on something in a scan that no text was recognized for.
+    pub(crate) unread: Option<crate::edit_text_ui::Unread>,
     /// The open paragraph's edit waits for the scan under it to be read: it stays open until then
     /// (`HaloPdfApp::finish_read_paragraph`).
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
@@ -506,6 +508,7 @@ impl PageSession {
             stacked: Default::default(),
             reread: None,
             open_reread: None,
+            unread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
             format_pick: None,
