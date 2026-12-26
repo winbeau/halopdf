@@ -747,6 +747,25 @@ mod tests {
         doc.text_blocks(0).first().map(|block| block.text.clone()).unwrap_or_default()
     }
 
+    /// The sides of the outlines of four corners that are drawn, on the page or round a row of it.
+    fn frames(h: &App) -> Vec<[f32; 2]> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<[f32; 2]>) {
+            match shape {
+                egui::Shape::Vec(all) => all.iter().for_each(|shape| walk(shape, out)),
+                egui::Shape::Path(path) if path.closed && path.points.len() == 4 => {
+                    out.push([path.points[0].distance(path.points[1]), path.points[1].distance(path.points[2])]);
+                }
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        let page = h.state().views[0].page_screen_rect(0).unwrap();
+        for clipped in h.output().shapes.iter().filter(|clipped| page.expand(1.0).contains_rect(clipped.clip_rect)) {
+            walk(&clipped.shape, &mut out);
+        }
+        out
+    }
+
     fn says(h: &App, note: &str) -> bool {
         use egui_kittest::kittest::Queryable;
         h.query_all_by_label(note).next().is_some()
@@ -1092,9 +1111,13 @@ mod tests {
                 carets.push(ed.selection.unwrap().caret);
             }
             assert!(carets.windows(2).all(|pair| pair[0] < pair[1]), "{degrees}: {carets:?}");
-            // Typed letters are drawn along it, or in the scan where that can be redrawn.
+            // The frame is round its row, before and after letters are typed: no higher than the rows are apart.
+            let k = h.state().views[0].page_screen_rect(0).unwrap().width() / SIZE[0] as f32;
+            let highest = |h: &App| frames(h).into_iter().map(|[long, high]| long.min(high)).fold(0.0, f32::max) / k;
+            assert!((30.0..80.0).contains(&highest(&h)), "{degrees}: {}", highest(&h));
             typed(&mut h, "gad");
             assert!(h.state().views[0].session.line_editor.as_ref().unwrap().text.contains("gad"), "{degrees}");
+            assert!((30.0..80.0).contains(&highest(&h)), "{degrees}, typed in: {}", highest(&h));
             if degrees == -35.0 {
                 let mut h = scanned(files(), slanted);
                 let [x, y] = spot(0.3, -55.0);

@@ -8,6 +8,7 @@ use halopdf_edit::text::{DraftRow, TextEditLayout};
 use halopdf_geom::Tilted;
 use halopdf_render::{PageRenderer, RenderConfig, RenderPool, RenderRequest, RenderedPage, Tile};
 
+use crate::level_text::Level;
 use crate::{Document, TextTurn, guard};
 
 pub struct TextEditPreview {
@@ -171,12 +172,17 @@ impl Document {
     ) -> Result<halopdf_edit::text::TextEditLayout, String> {
         guard(|| {
             let editor = self.editor.as_ref().ok_or("the document can't be read")?;
-            if let Some(level) = editor.level(page, block)
+            let blocks = editor.text_blocks(page).map_err(|e| e.to_string())?;
+            let own = blocks.get(block).filter(|own| !TextTurn::of(&own.frame).is_none());
+            // Text over a scan is measured that way too, though it is changed in its picture.
+            if let Some(level) = own.and_then(|own| Level::of(&editor.cos, page, own))
                 && let Ok(layout) = halopdf_edit::text::text_edit_layout(&level.cos, page, level.block, text, &level.style(style))
             {
                 return Ok(level.told(layout));
             }
-            halopdf_edit::text::text_edit_layout(&editor.cos, page, block, text, style).map_err(|e| e.to_string())
+            let layout = halopdf_edit::text::text_edit_layout(&editor.cos, page, block, text, style).map_err(|e| e.to_string())?;
+            // An upright box round slanted text isn't where it is on the page turned for it.
+            Ok(if own.is_some() { TextEditLayout { draft_rect: None, ..layout } } else { layout })
         })?
     }
 
