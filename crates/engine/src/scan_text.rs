@@ -215,6 +215,8 @@ pub struct ScanText {
     /// Where the phrase's own coordinates start and which way they run, in view space, when its text layer says that it
     /// runs along a slant or turned; else they are the view's.
     frame: Option<Tilted>,
+    /// Its letters stand upright one under the other: along the row, which runs down, they lie on their side.
+    stacked: bool,
     page: Picture,
     /// The page without the phrase.
     clean: Picture,
@@ -635,11 +637,14 @@ impl ScanText {
         }
         let place = |w: &halopdf_edit::text::OcrWord| (w.text.clone(), w.at.mapped(|[x, y]| info.user_to_view_f64(x, y)), w.joined);
         let placed: Vec<PlacedRow> = rows.iter().map(|row| row.iter().map(place).collect()).collect();
+        let column = strip::column(&placed);
+        let stacked = column.is_some();
+        let placed = column.unwrap_or(placed);
         let along = strip::way(&placed).ok_or(Unread::Curved)?;
         let level = strip::settled(along) == [1.0, 0.0];
         let (rows_around, mut marks) = repeats::rows(cos, info, page, block, along);
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
-        let marks = Marks { cos, page, info, all: marks, rows: rows_around, face };
+        let marks = Marks { cos, page, info, all: marks, rows: rows_around, face, stacked };
         let read = if level { Self::read_level(&marks, &rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
         let held = halopdf_edit::text::scanned_anchor(cos, page, block, slope).ok().flatten().unwrap_or(Anchor::Left);
@@ -728,7 +733,7 @@ impl ScanText {
         let lies = Lies { corner, turn: Some(turn), wide: picture.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
-        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face: marks.face.clone() };
+        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face: marks.face.clone(), stacked: marks.stacked };
         let made = Self::rows_of(&picture, &own.rows, None, &around);
         let Made { rows: set, own: covered, clean, taken, mix } = made.ok_or(Unread::Unclear)?;
         let read = ScanText {
@@ -737,6 +742,7 @@ impl ScanText {
             corner,
             turn: Some(Askew { turn, scan }),
             frame: None,
+            stacked: false,
             page: picture,
             clean,
             own: covered,
@@ -745,6 +751,7 @@ impl ScanText {
             rows: set,
             held: Anchor::Left,
         };
+        let read = ScanText { stacked: marks.stacked, ..read };
         let first = read.rows.first().ok_or(Unread::Unclear)?;
         let start = first.chars.first().map_or(0.0, |o| o.pen[0]);
         let origin = read.place(start, first.base - TOP * first.em.down);
@@ -792,7 +799,7 @@ impl ScanText {
         let mut slopes = Vec::with_capacity(boxed.len());
         let lies = Lies { corner, turn: turn.as_ref().map(|askew| askew.turn), wide: page.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats, at, light);
-        let around = Around { rows: lies.rows(others), elsewhere: repeats.is_some().then_some(&elsewhere), face: face.cloned() };
+        let around = Around { rows: lies.rows(others), elsewhere: repeats.is_some().then_some(&elsewhere), face: face.cloned(), stacked: false };
         let read = Self::rows_of(&page, boxed, Some(&mut slopes), &around);
         // The longest line that is askew says how much.
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
@@ -800,7 +807,7 @@ impl ScanText {
         }
         let whole = |made: Made| {
             let Made { rows, own, clean, taken, mix } = made;
-            ScanText { info, scale, corner, turn, frame: None, page, clean, own, taken, mix, rows, held: Anchor::Left }
+            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mix, rows, held: Anchor::Left }
         };
         Ok(read.map(whole))
     }
@@ -834,6 +841,7 @@ impl ScanText {
             let (mut words, mut top, mut bottom) = measure(&lifted.ink, row)?;
             let among = match around.face {
                 Some(_) => Among::This,
+                None if around.stacked => Among::Stacked,
                 None if mix.is_some() || slopes.is_none() => Among::Dressed,
                 None => Among::All,
             };
@@ -1188,12 +1196,21 @@ impl ScanText {
         for (text, [x0, x1], _) in words {
             // The box around its ink, which is what a text layer places a word by.
             let latin = text.chars().all(|c| u32::from(c) < 0x250);
-            let (high, low) = if latin { halopdf_ocr::ink_extent(&text) } else { (0.8, -0.2) };
+            let (high, low) = match latin {
+                true => halopdf_ocr::ink_extent(&text),
+                // Across a column letters reach as far to one side of their middle as to the other.
+                false if self.stacked => (0.88, -0.12),
+                false => (0.8, -0.2),
+            };
             let at = |x: f64, up: f64| {
                 let [x, y] = view(x, base - up * row.em.down);
                 self.info.view_to_user_f64(x, y)
             };
-            let (origin, right, top) = (at(x0, low), at(x1, low), at(x0, high));
+            let (mut origin, mut right, mut top) = (at(x0, low), at(x1, low), at(x0, high));
+            if self.stacked {
+                // The text layer has a column as a level word in a high box.
+                (origin, right, top) = (at(x1, low), at(x1, high), at(x0, low));
+            }
             let across = [right[0] - origin[0], right[1] - origin[1]];
             let up = [top[0] - origin[0], top[1] - origin[1]];
             out.words.push(PlacedWord { text, origin, across, up, confidence: None, source: "edit".into() });
@@ -1309,6 +1326,8 @@ struct Around<'a> {
     elsewhere: Option<layers::Elsewhere<'a>>,
     /// The typeface the phrase is thought to be set in, when it is only read to lend its letters to another.
     face: Option<Arc<Face>>,
+    /// Its letters stand one under the other.
+    stacked: bool,
 }
 
 /// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
@@ -1319,6 +1338,7 @@ struct Marks<'a> {
     rows: Vec<Tilted>,
     all: Vec<Vec<Tilted>>,
     face: Option<Arc<Face>>,
+    stacked: bool,
 }
 
 /// The most pixels of a page that is looked at whole.
@@ -1427,7 +1447,7 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
 fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted]) -> f64 {
-    let around = Around { rows: others.to_vec(), elsewhere: None, face: None };
+    let around = Around { rows: others.to_vec(), elsewhere: None, face: None, stacked: false };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));

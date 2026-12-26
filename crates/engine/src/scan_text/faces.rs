@@ -153,6 +153,8 @@ pub(super) struct Dress {
     pub leans: f64,
     /// How wide the lines round them are that are drawn in their place (ems); 0 when they are filled.
     pub hollow: f64,
+    /// Upright letters stand one under the other: along such a row each lies on its side.
+    pub stacked: bool,
 }
 
 type Glyphs = HashMap<char, Option<Arc<GlyphOutline>>>;
@@ -230,6 +232,9 @@ impl Face {
     }
 }
 
+/// How much of the em a Chinese or Japanese letter stands on is above the baseline.
+const ASCENT: f64 = 0.88;
+
 /// `glyph` as `dress` says.
 fn dressed(glyph: &GlyphOutline, dress: Dress) -> GlyphOutline {
     let mut out = glyph.clone();
@@ -240,6 +245,13 @@ fn dressed(glyph: &GlyphOutline, dress: Dress) -> GlyphOutline {
         let inside = thickened(glyph, [-half; 2]).contours;
         out.contours.extend(inside.into_iter().map(|c| c.into_iter().rev().collect()));
         out.bbox = [glyph.bbox[0] - half, glyph.bbox[1] - half, glyph.bbox[2] + half, glyph.bbox[3] + half];
+    }
+    if dress.stacked {
+        // A quarter back from the way the row runs, which is down; each letter takes an em of it.
+        let turned = |[x, y]: [f64; 2]| [ASCENT - y, x - (1.0 - ASCENT)];
+        out.contours.iter_mut().flatten().for_each(|p| *p = turned(*p));
+        let ([left, bottom], [right, top]) = (turned([out.bbox[0], out.bbox[3]]), turned([out.bbox[2], out.bbox[1]]));
+        (out.bbox, out.width) = ([left, bottom, right, top], 1.0);
     }
     if dress.leans == 0.0 {
         return out;
