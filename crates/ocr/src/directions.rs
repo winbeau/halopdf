@@ -134,7 +134,10 @@ pub(crate) fn settled(image: &OcrImage, lines: &[RotatedRect]) -> Vec<Option<Rot
         let rest = own - quarter;
         // Its ends may be a quarter of its height off. A square has no direction.
         let sure = if w < 1.5 * h { 45.0 } else { (0.25 * h / w).atan().to_degrees().clamp(1.0, 8.0) };
-        let known = known.iter().copied().find(|k| off(rest, *k) <= sure).or_else(|| (rest.abs() <= sure.max(LEVEL)).then_some(0.0));
+        // Among level lines one that ends less than half its height lower than it starts is level, with letters of two sizes.
+        let level = if first == Some(0.0) { (0.5 * h / w).atan().to_degrees().max(LEVEL) } else { sure.max(LEVEL) };
+        let level = (rest.abs() <= level).then_some(0.0);
+        let known = level.filter(|_| first == Some(0.0)).or_else(|| known.iter().copied().find(|k| off(rest, *k) <= sure)).or(level);
         let to = known.unwrap_or_else(|| if w < 2.0 * LONG * h { rest + gathered(image, line) } else { rest });
         // The nearest of the same direction a quarter turn on.
         let turned = to + ((own - to) / 90.0).round() * 90.0;
