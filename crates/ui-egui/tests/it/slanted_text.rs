@@ -250,6 +250,34 @@ fn a_watermark_leaves_the_words_under_it_to_be_clicked() {
     }
 }
 
+/// A watermark that ends beside the first letter of a row, or begins beside its last, leaves the letter to the row, also when the
+/// pointer comes to it from elsewhere: its side, which reaches out over the letter, takes no press there.
+#[test]
+fn a_watermarks_end_leaves_the_letter_beside_it_to_its_row() {
+    let row = along(0.0, [100.0, 130.0], 10.0, "Words of a row");
+    // Where the watermark starts, so that it ends at the first letter or begins at the last.
+    for (start, n) in [([69.9, 107.3], 0), ([166.0, 134.0], 13)] {
+        for mark_first in [true, false] {
+            let mark = along(35.0, start, 14.0, "MARK");
+            let mut h = whole_page(page(&if mark_first { mark + &row } else { row.clone() + &mark }, 0));
+            let ((from, way), (to, _)) = (letter(&h, "Words", n), letter(&h, "Words", n + 1));
+            let at = from + (to - from) / 2.0;
+            let (_, frame) = with(&h, "MARK");
+            let xf = h.state().views[0].page_xform(0).unwrap();
+            let on_page = xf.screen_to_view(at);
+            let [along, _] = frame.frame.own([f64::from(on_page.0), 240.0 - f64::from(on_page.1)]);
+            let past = (along - frame.frame.size[0]).max(-along);
+            assert!((1.5..5.0).contains(&past), "letter {n} is beside the watermark, within the reach of its side: {past} {way:?}");
+            clicks(&mut h, at, 1);
+            assert!(open(&h).is_some_and(|text| text.contains("Words")), "letter {n}: {:?}", open(&h));
+            // The watermark is still there to click.
+            let (at, _) = letter(&h, "MARK", 2);
+            clicks(&mut h, at, 1);
+            assert_eq!(open(&h).as_deref(), Some("MARK"));
+        }
+    }
+}
+
 /// A drag of its frame takes slanted text where the pointer goes, and one of its side makes its rows as wide.
 #[test]
 fn slanted_text_is_moved_by_its_frame_and_rewrapped_by_its_side() {
@@ -362,8 +390,11 @@ fn slanted_text_is_never_covered_while_it_is_typed_in() {
         let on_page = h.output().shapes.iter().filter(|clipped| area.expand(1.0).contains_rect(clipped.clip_rect));
         on_page.map(|clipped| filled(&clipped.shape)).sum::<usize>()
     };
-    let (at, _) = letter(&h, "SAMPLE", 6);
+    // Where the watermark is alone: its end lies on a letter of the row, which is the row's to click.
+    let (at, _) = letter(&h, "SAMPLE", 1);
     clicks(&mut h, at, 1);
+    key(&mut h, Modifiers::NONE, Key::End);
+    assert_eq!((open(&h).as_deref(), caret(&h)), (Some("SAMPLE"), 6));
     for text in ["a", "b", "c"] {
         h.event(egui::Event::Text(text.into()));
         for _ in 0..4 {

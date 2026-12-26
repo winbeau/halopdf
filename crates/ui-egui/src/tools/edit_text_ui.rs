@@ -1291,6 +1291,10 @@ pub(crate) fn paragraph_controls(
             .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &lines, l, session.stacked.get(&page).copied()).is_none());
         // Over the letters a press is for them: the handles wait for the pointer at a side.
         let (pointer, pressing) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down() || i.pointer.primary_released()));
+        // On the text of another paragraph that runs another way, as a row that a watermark ends beside, the press is for that
+        // one. The hover can still be the watermark's, from the pass before, and its handles there would keep it.
+        let meant = || pointer.and_then(|at| text_at(&xf, &doc.info, page, (&blocks, &boxes, &lines), at)).and_then(|meant| boxes.get(meant));
+        let framed = framed.filter(|(_, _, b)| held.is_some() && pressing || !meant().is_some_and(|meant| meant.runs_otherwise(*b)));
         let framed = match framed {
             Some((_, _, b)) if !(held.is_some() && pressing) && !pointer.is_some_and(|at| press::at_side(b, at)) => {
                 if session.line_editor.as_ref().is_none_or(|ed| ed.page != page) && !session.objects.holds(page) && !session.brush.on {
