@@ -1,17 +1,25 @@
 //! A paragraph says how it lies: its frame runs along its text, whichever way that runs.
 
 use halopdf_cos::Document;
-use halopdf_edit::text_blocks;
+use halopdf_edit::{reading_blocks, text_blocks};
 use halopdf_testkit::Pdf;
 
-/// A page with `rows` 14 points apart, set along a line that climbs by `degrees` from (200, 300).
-fn page(degrees: f64, rows: &[&str]) -> Document {
+/// `rows` 14 points apart, set along a line that climbs by `degrees` from `x`, `y`.
+fn set(degrees: f64, [x, y]: [f64; 2], rows: &[&str]) -> String {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let row = |(i, text): (usize, &&str)| {
         let below = 14.0 * i as f64;
-        format!("{cos:.6} {sin:.6} {:.6} {cos:.6} {:.4} {:.4} Tm ({text}) Tj\n", -sin, 200.0 + below * sin, 300.0 - below * cos)
+        format!("{cos:.6} {sin:.6} {:.6} {cos:.6} {:.4} {:.4} Tm ({text}) Tj\n", -sin, x + below * sin, y - below * cos)
     };
-    let content = format!("BT /F1 12 Tf\n{}ET", rows.iter().enumerate().map(row).collect::<String>());
+    rows.iter().enumerate().map(row).collect()
+}
+
+/// A page with `rows` along a line that climbs by `degrees` from (200, 300).
+fn page(degrees: f64, rows: &[&str]) -> Document {
+    drawing(&format!("BT /F1 12 Tf\n{}ET", set(degrees, [200.0, 300.0], rows)))
+}
+
+fn drawing(content: &str) -> Document {
     let bytes = Pdf::new()
         .obj("<< /Type /Catalog /Pages 2 0 R >>")
         .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 600] >>")
@@ -41,4 +49,20 @@ fn a_paragraphs_frame_runs_along_its_text() {
         let around = x0 < rect[0] + 0.01 && y0 < rect[1] + 0.01 && x1 > rect[2] - 0.01 && y1 > rect[3] - 0.01;
         assert!(around, "{degrees}: {:?} in {frame:?}", blocks[0].rect);
     }
+}
+
+/// The words of a scan: three rows of text, and a watermark that says the same three times, close together. Each copy is by itself,
+/// also where the paragraphs are read; the rows it lies on stay one paragraph there, and none has the watermark's words.
+#[test]
+fn copies_of_a_watermark_are_paragraphs_of_their_own() {
+    let rows = ["The first row of the text goes on", "in the second row of the text and", "ends in the third."];
+    let text = set(0.0, [100.0, 400.0], &rows);
+    let mark = set(35.0, [120.0, 330.0], &["SAMPLE ONLY", "SAMPLE ONLY", "SAMPLE"]);
+    let doc = drawing(&format!("BT 3 Tr /F1 12 Tf\n{text}{mark}ET"));
+    let blocks = text_blocks(&doc, 0).unwrap();
+    assert_eq!(blocks.len(), 6, "{blocks:?}");
+    let slant = |along: [f64; 2]| along[1].atan2(along[0]).to_degrees();
+    assert!(blocks[3..].iter().all(|b| (slant(b.frame.along) - 35.0).abs() < 0.01), "{blocks:?}");
+    let read: Vec<String> = reading_blocks(&doc, 0).unwrap().into_iter().map(|b| b.text).collect();
+    assert_eq!(read, [rows.join(" ").as_str(), "SAMPLE ONLY", "SAMPLE ONLY", "SAMPLE"]);
 }

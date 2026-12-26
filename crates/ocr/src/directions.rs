@@ -99,3 +99,49 @@ pub(crate) fn settled(lines: &[RotatedRect]) -> Vec<Option<RotatedRect>> {
     };
     lines.iter().map(settle).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(degrees: f32, w: f32, h: f32) -> RotatedRect {
+        laid(&RotatedRect::new(PointF::from_yx(300.0, 400.0), Vec2::from_yx(-1.0, 0.0), w, h), degrees)
+    }
+
+    #[test]
+    fn a_box_and_its_text_lie_the_same_way() {
+        for degrees in [0.0f32, 12.0, -35.0, 90.0, 180.0, -90.0] {
+            let at = line(degrees, 200.0, 40.0);
+            assert!((falls(&at) - degrees).rem_euclid(360.0).min((degrees - falls(&at)).rem_euclid(360.0)) < 1e-3, "{degrees}");
+            let own = tilted(&at);
+            assert!((own.centre()[0] - 400.0).abs() < 1e-3 && (own.centre()[1] - 300.0).abs() < 1e-3);
+            let end = point(&at, 100.0, 20.0);
+            let corner = own.corners()[2];
+            assert!((f64::from(end.x) - corner[0]).abs() < 1e-2 && (f64::from(end.y) - corner[1]).abs() < 1e-2, "{degrees}: {end:?} {corner:?}");
+        }
+    }
+
+    /// Short lines are off by more than long ones; they lie as those do. A level page stays as it was found.
+    #[test]
+    fn short_lines_lie_as_the_long_ones() {
+        let all = |falls: &[(f32, f32)]| -> Vec<Option<f32>> {
+            let lines: Vec<RotatedRect> = falls.iter().map(|(degrees, w)| line(*degrees, *w, 40.0)).collect();
+            settled(&lines).iter().map(|at| at.as_ref().map(super::falls)).collect()
+        };
+        assert_eq!(all(&[(0.2, 900.0), (-0.3, 700.0), (3.0, 120.0), (-5.0, 80.0)]), [None; 4]);
+        let slanted = all(&[(-34.9, 700.0), (-35.1, 700.0), (-33.0, 150.0), (0.1, 900.0), (55.5, 500.0)]);
+        for (own, to) in slanted.iter().zip([Some(-35.0), Some(-35.0), Some(-35.0), None, Some(55.0)]) {
+            assert!(own.is_some() == to.is_some() && own.zip(to).is_none_or(|(a, b)| (a - b).abs() < 0.2), "{slanted:?}");
+        }
+        assert_eq!(all(&[(90.4, 700.0), (89.8, 600.0), (93.0, 100.0)]), [Some(90.0); 3], "a page on its side");
+        assert!(all(&[(2.0, 900.0), (2.1, 800.0), (0.0, 100.0)]).iter().all(|own| own.is_some_and(|own| (own - 2.05).abs() < 0.1)), "one scanned askew");
+        assert!(all(&[(15.0, 160.0)])[0].is_some_and(|own| (own - 15.0).abs() < 0.01), "one that is alone keeps its own");
+    }
+
+    #[test]
+    fn what_covers_a_box_is_told_along_its_slant() {
+        let (level, across) = (line(0.0, 400.0, 40.0), line(-45.0, 400.0, 40.0));
+        assert!(covered(&level, [across].iter()) < 0.2);
+        assert!(covered(&level, [across, line(1.0, 300.0, 50.0)].iter()) > 0.7);
+    }
+}
