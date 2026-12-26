@@ -80,6 +80,10 @@ pub struct Sheet {
     pub grown: Option<f64>,
     /// Which of the ways the grain of the paper may fall it has.
     pub grain: u64,
+    /// How much of its ink a watermark has lost in places, as a faint print does (0 to 1).
+    pub worn: f64,
+    /// How much the camera sharpened the picture, which leaves a pale rim around dark ink.
+    pub sharp: f64,
 }
 
 /// A letter on the page: its corners, from its top left clockwise as it is read.
@@ -228,6 +232,27 @@ impl Cover {
     }
 
     /// Cover the inside of `contours` (the nonzero winding rule).
+    /// Take up to `worn` of the ink away, more in some places than in others that lie a few pixels off.
+    fn wear(&mut self, worn: f32) {
+        const CELL: usize = 5;
+        // A number from 0 to 1 for each corner of a grid, and what lies between them.
+        let corner = |x: usize, y: usize| {
+            let mut v = (x as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (y as u64).wrapping_mul(0xc2b2_ae3d_27d4_eb4f);
+            v = (v ^ v >> 29).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            ((v ^ v >> 32) & 0xffff) as f32 / 65535.0
+        };
+        let left = |x: usize, y: usize| {
+            let (i, j) = (x / CELL, y / CELL);
+            let (u, v) = ((x % CELL) as f32 / CELL as f32, (y % CELL) as f32 / CELL as f32);
+            let between = |j: usize| corner(i, j) * (1.0 - u) + corner(i + 1, j) * u;
+            between(j) * (1.0 - v) + between(j + 1) * v
+        };
+        for i in 0..self.v.len() {
+            let (x, y) = (self.x + i % self.w, self.y + i / self.w);
+            self.v[i] *= 1.0 - worn * ((left(x, y) - 0.25) / 0.5).clamp(0.0, 1.0);
+        }
+    }
+
     fn fill(&mut self, contours: &[Vec<[f64; 2]>]) {
         let rows = self.h * FINE;
         let mut crossings: Vec<(usize, f64, i32)> = Vec::new();
@@ -375,7 +400,11 @@ impl Sheet {
                 self.lay(px, &self.shape(*shape), ink(*colour), 1.0, under);
             }
             for row in rows.iter().filter(|r| r.kind == kind) {
-                self.lay(px, &self.cover(row)?, ink(row.ink), row.strength as f32, under);
+                let mut cover = self.cover(row)?;
+                if kind == Kind::Mark && self.worn > 0.0 {
+                    cover.wear(self.worn as f32);
+                }
+                self.lay(px, &cover, ink(row.ink), row.strength as f32, under);
             }
             Ok(())
         };
@@ -390,7 +419,14 @@ impl Sheet {
             [0, 21, 42].map(|by| (state >> by & 0xffff) as f64 / 65535.0 - 0.5).iter().sum::<f64>() * 2.0
         };
         let grain = self.paper.grain;
-        let values = blurred(px, self.size, self.blur as f32).into_iter().map(|p| {
+        let mut px = blurred(px, self.size, self.blur as f32);
+        if self.sharp > 0.0 {
+            let soft = blurred(px.clone(), self.size, 1.8);
+            let more =
+                |(p, soft): (&mut [f32; 3], [f32; 3])| (0..3).for_each(|c| p[c] = (p[c] + self.sharp as f32 * (p[c] - soft[c])).clamp(0.0, 1.0));
+            px.iter_mut().zip(soft).for_each(more);
+        }
+        let values = px.into_iter().map(|p| {
             let off = grain * speck();
             p.map(|v| 255.0 * f64::from(v) + off)
         });
@@ -464,6 +500,8 @@ mod tests {
             quality: 100,
             grown: None,
             grain: 0,
+            worn: 0.0,
+            sharp: 0.0,
         }
     }
 
@@ -507,5 +545,21 @@ mod tests {
         let at = |px: &[[u8; 3]]| px[100 * 400 + 200];
         assert!(at(&whole(Kind::Seal))[0] < 60, "black shows through a seal");
         assert!(at(&whole(Kind::Mark))[0] > 200, "a mark laid over hides it");
+    }
+
+    /// A worn mark is fainter in places and nowhere darker, and the text beside it is as it was.
+    #[test]
+    fn only_a_watermark_wears() {
+        let mark = Row { kind: Kind::Mark, ..row(Way::Straight(0.0), [40.0, 90.0]) };
+        let text = row(Way::Straight(0.0), [40.0, 220.0]);
+        let whole = Sheet { rows: vec![mark, text], ..sheet() };
+        let worn = Sheet { worn: 0.9, ..whole.clone() };
+        let [a, b] = [&whole, &worn].map(|sheet| sheet.scanned(&sheet.rows).unwrap());
+        let paler = |rows: std::ops::Range<usize>| {
+            let of = |page: &Page| page.px[rows.start * 400..rows.end * 400].iter().map(|p| 255 - usize::from(p[0])).sum::<usize>();
+            of(&b) as f64 / of(&a) as f64
+        };
+        assert!((0.3..0.8).contains(&paler(0..130)), "{}", paler(0..130));
+        assert!((paler(150..300) - 1.0).abs() < 0.02, "{}", paler(150..300));
     }
 }

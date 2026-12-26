@@ -132,10 +132,23 @@ const PROSE: [&str; 8] = [
 const SHEET: (usize, usize) = (1400, 1000);
 
 fn plain_sheet(rows: Vec<Row>) -> Sheet {
-    Sheet { size: SHEET, paper: SCANNED, shapes: Vec::new(), rows, over: false, turned: 0.0, blur: 0.8, quality: 88, grown: None, grain: 0 }
+    Sheet {
+        size: SHEET,
+        paper: SCANNED,
+        shapes: Vec::new(),
+        rows,
+        over: false,
+        turned: 0.0,
+        blur: 0.8,
+        quality: 88,
+        grown: None,
+        grain: 0,
+        worn: 0.0,
+        sharp: 0.0,
+    }
 }
 
-fn certificate(set: &mut Set) -> Result<Case> {
+fn certificate(set: &mut Set, worn: bool) -> Result<Case> {
     const SIZE: (usize, usize) = (2400, 1680);
     let (title, text, prize, foot) = (set.kai(150.0)?, set.face(SONGTI_BOLD, 52.0)?, set.face(SONGTI_BLACK, 132.0)?, set.face(HEITI, 46.0)?);
     let mut all = vec![
@@ -152,6 +165,8 @@ fn certificate(set: &mut Set) -> Result<Case> {
     ];
     let grey = [128, 128, 132];
     let long = mark("第一届校园阅读节示例证书样张", set.kai(46.0)?, grey, 1.0, -34.0, [420.0, 1010.0]);
+    // A thin face, and brown.
+    let long = if worn { Row { set: set.face(SONGTI_BOOK, 46.0)?, ink: [112, 92, 94], ..long } } else { long };
     let short = Row { text: "YD2026".into(), at: [470.0, 1235.0], ..long.clone() };
     let marks = [all_over(SIZE, &long, 1130.0, 300.0), all_over(SIZE, &short, 1130.0, 300.0)].concat();
     let (ring, seal_ink) = (set.face(SONGTI_BOLD, 50.0)?, [206, 44, 44]);
@@ -194,7 +209,29 @@ fn certificate(set: &mut Set) -> Result<Case> {
         Change(2, "书房", "阅读"),
         Change(7, "1234", "1004"),
     ];
-    let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None, grain: 0 };
+    let sheet = Sheet {
+        size: SIZE,
+        paper: PHOTO,
+        shapes,
+        rows: all,
+        over: false,
+        turned: 0.0,
+        blur: 0.9,
+        quality: 85,
+        grown: None,
+        grain: 0,
+        worn: 0.0,
+        sharp: 0.0,
+    };
+    if worn {
+        // As a phone photographs a pale print. Each new word is copied from letters under a mark; the marks themselves are changed on
+        // the other sheets, as nobody could print the same wear twice.
+        let copied =
+            [(0, "荣", "誉"), (1, "书", "证"), (2, "书房", "阅读"), (3, "征集", "校园"), (4, "二", "等"), (5, "李四", "张三"), (7, "1234", "1004")];
+        let changes = copied.into_iter().map(|(row, old, new)| Change(row, old, new)).collect();
+        let sheet = Sheet { worn: 0.85, sharp: 0.9, blur: 1.1, ..sheet };
+        return Ok(Case { name: "worn marks", ppi: 205.0, sheet, changes, typed: None });
+    }
     changes.extend(marks_to_change(&sheet, &[("阅读", "诗歌"), ("示例", "演示"), ("证书", "奖状")])?);
     changes.extend(marks_to_change(&sheet, &[("2026", "2025")])?);
     Ok(Case { name: "certificate", ppi: 205.0, sheet, changes, typed: None })
@@ -213,7 +250,7 @@ fn marked(name: &'static str, set: &Type, marks: Vec<Row>, changes: &[Change], w
 /// The samples.
 pub(super) fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
     let set = &mut Set(fonts);
-    let mut out = vec![certificate(set)?];
+    let mut out = vec![certificate(set, false)?, certificate(set, true)?];
     let (book, bold) = (set.face(SONGTI_BOOK, 36.0)?, set.face(SONGTI_BOLD, 36.0)?);
     let beside = Change(5, "三天", "五天");
     // What nothing crosses is read and changed as ever, and as fast.

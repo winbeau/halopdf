@@ -186,6 +186,8 @@ mod tests {
             quality: 100,
             grown: None,
             grain: 0,
+            worn: 0.0,
+            sharp: 0.0,
         }
     }
 
