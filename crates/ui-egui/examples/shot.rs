@@ -283,12 +283,14 @@ fn main() -> Result<(), String> {
             eprintln!("shot: --run {command}: the command did not run");
         }
     }
-    let settle = |harness: &mut Harness<'static, HaloPdfApp>| {
+    // A scan is recognized as soon as its text is to be edited.
+    let busy = |harness: &App| harness.state().render_pending() || harness.state().ocr_run.is_some();
+    let settle = |harness: &mut App| {
         while start.elapsed() < Duration::from_secs(40) {
             harness.run_steps(2);
-            if !harness.state().render_pending() {
+            if !busy(harness) {
                 harness.run_steps(3);
-                if !harness.state().render_pending() {
+                if !busy(harness) {
                     break;
                 }
             }

@@ -6,7 +6,8 @@ use halopdf_edit::{TextBlock, TextLine};
 use halopdf_geom::Tilted;
 use halopdf_render::PageInfo;
 
-use crate::scan_text::MAX_SLOPE;
+/// The steepest line that counts as level, down to across: letters beside each other on it still look level.
+const LEVEL: f64 = 0.015;
 
 /// Why the format of a line that something crosses stays: letters in another format are always typed over the scan.
 pub const SCAN_FORMAT_STAYS: &str = "Other text crosses this line of the scan, and in another format it would hide that.";
@@ -15,7 +16,7 @@ pub const SCAN_FORMAT_STAYS: &str = "Other text crosses this line of the scan, a
 /// page is shown, and none of them reaches into it by more than rows set close do.
 fn hides_only_itself(info: &PageInfo, own: &TextBlock, lines: &[TextLine]) -> bool {
     let [x, y] = own.frame.mapped(|[x, y]| info.user_to_view_f64(x, y)).along;
-    if x <= 0.0 || y.abs() > MAX_SLOPE * x {
+    if x <= 0.0 || y.abs() > LEVEL * x {
         return false;
     }
     let hidden: Vec<Tilted> = own.lines.iter().filter_map(|i| lines.get(*i)).map(|line| Tilted::level_up(line.rect)).collect();

@@ -851,6 +851,15 @@ impl HaloPdfApp {
         self.land_ocr(ctx, doc, guard, auto, editable, result);
     }
 
+    /// Has the first page of the open document read by a run that never ends.
+    #[cfg(test)]
+    pub(crate) fn begin_reading_for_tests(&mut self) {
+        let Some((_, doc)) = self.active_ids() else { return };
+        let (Some(guard), Some(open)) = (self.session.ocr_guard(doc), self.session.get(doc)) else { return };
+        let automatic = Some(AutoOcr { page: 0, generation: open.edit_generation() });
+        self.ocr_run = Some(OcrRun { doc, count: Arc::default(), guard, automatic, editable: false });
+    }
+
     /// Applies a finished run's `result` to document `doc`: dropped for an automatic run whose
     /// document changed, handed to the OCR Verify screen for an editable output, else written as
     /// one undoable step (the guard refuses it when the user edited meanwhile).

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use halopdf_geom::Tilted;
 
-use super::pixels::{Box4, Crossed, Field, Lifted, Paper, Picture, blur_of, grown, length, lift_crossed, paper_under, percentile, sub};
+use super::pixels::{Box4, Crossed, Field, blur_of, Lifted, Paper, Picture, grown, length, lift_crossed, paper_under, percentile, sub};
 
 /// How many inks are told apart.
 const INKS: usize = 4;
@@ -384,13 +384,7 @@ fn inks(
     }
     // A row in the same ink that crosses the line is told from it by its letters, once these are known.
     let same = !own.contains(&false) && crossing_rows.iter().any(|at| at.overlaps(&level));
-    (best > 0.35 && (same || own.contains(&false))).then_some(Inks {
-        own,
-        over,
-        centres,
-        same,
-        crossed: crossings.iter().map(Option::is_some).collect(),
-    })
+    (best > 0.35 && (same || own.contains(&false))).then_some(Inks { own, over, centres, same, crossed: crossings.iter().map(Option::is_some).collect() })
 }
 
 /// `core` and the soft edge around it, as far as the ink gets fainter, and no further than `reach` pixels; and what hangs
@@ -715,9 +709,7 @@ impl<'a> Layers<'a> {
         let high = self.line[3] - self.line[1];
         let part = grown(self.line, high, 0.45 * high, w, h);
         let is_over = self.over.contains(&true);
-        let (dark, Some(light)) = (if is_over { &self.over } else { &self.own }, if is_over { Some(self.strong) } else { self.light }) else {
-            return;
-        };
+        let (dark, Some(light)) = (if is_over { &self.over } else { &self.own }, if is_over { Some(self.strong) } else { self.light }) else { return };
         let strength: Vec<f32> = self.away.iter().map(|c| length(*c)).collect();
         let under = with_rim(dark, &strength, w, self.faint, (self.rim, (0.12 * high * high) as usize), &vec![false; w * h]);
         let wanted: Vec<usize> = (part[1]..part[3]).flat_map(|y| (part[0]..part[2]).map(move |x| y * w + x)).filter(|i| under[*i]).collect();
@@ -983,8 +975,7 @@ pub(super) fn look(name: &str, w: usize, pages: &[&[[f32; 3]]]) {
     let Some(dir) = std::env::var_os("HALOPDF_LOOK") else { return };
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let rgba: Vec<u8> =
-        pages.iter().flat_map(|p| p.iter()).flat_map(|p| [p[0], p[1], p[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8)).collect();
+    let rgba: Vec<u8> = pages.iter().flat_map(|p| p.iter()).flat_map(|p| [p[0], p[1], p[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8)).collect();
     let h = rgba.len() / 4 / w;
     if let Ok(png) = crate::export::encode_png(w as u32, h as u32, &rgba) {
         let _ = std::fs::write(std::path::Path::new(&dir).join(format!("{n:03}-{name}.png")), png);

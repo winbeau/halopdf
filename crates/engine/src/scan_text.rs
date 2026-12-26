@@ -532,7 +532,7 @@ const MAX_DRAWN: f64 = 4096.0;
 
 /// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
 /// same place of a page as large, so its pixels are scaled as they will be.
-pub(crate) fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
     let [left, top, right, bottom] = set.rect;
     let at = |v: f64| v * f64::from(scale);
     let [mut x0, mut y0, mut x1, mut y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];

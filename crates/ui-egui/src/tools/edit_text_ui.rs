@@ -607,6 +607,11 @@ impl LineEditor {
         self.changes_with(&self.text)
     }
 
+    /// Whether anything typed is in it.
+    pub fn has_typing(&self) -> bool {
+        self.text != self.original
+    }
+
     /// Whether the paragraph with `text` in it differs from what was opened.
     fn changes_with(&self, text: &str) -> bool {
         text != self.original
@@ -1381,6 +1386,32 @@ pub(crate) fn maybe_artwork(block: &halopdf_engine::TextBlock) -> bool {
     block.invisible && block.text.chars().filter(|c| !c.is_whitespace()).count() <= 3
 }
 
+/// Which of `blocks`, whose boxes are `boxes`, have no outline while the pointer is elsewhere: text along a slant that lies over
+/// other text or is there several times, as the marks of a watermark are. With an outline round every mark of a page, crossing
+/// those of its rows, none of them could be told from the others.
+fn quiet_marks(blocks: &[halopdf_engine::TextBlock], boxes: &[TextFrame]) -> Vec<bool> {
+    /// With more text along slants than this on a page, as a plan has, none of it is outlined.
+    const MOST: usize = 120;
+    /// As many times the same text is a watermark.
+    const OFTEN: usize = 3;
+    let mut quiet = vec![false; blocks.len()];
+    let slanted: Vec<usize> = boxes.iter().enumerate().filter(|(_, b)| b.is_along_a_slant()).map(|(i, _)| i).collect();
+    let words = |i: usize| blocks.get(i).map(|block| block.text.split_whitespace().collect::<String>()).unwrap_or_default();
+    let texts: Vec<String> = slanted.iter().take(MOST).map(|i| words(*i)).collect();
+    for (at, i) in slanted.iter().enumerate() {
+        let (Some(own), Some(quiet)) = (boxes.get(*i), quiet.get_mut(*i)) else { continue };
+        let Some(text) = texts.get(at).filter(|_| slanted.len() <= MOST) else {
+            *quiet = true;
+            continue;
+        };
+        // One that the edge of the page cuts has a part of the others' text.
+        let same = |other: &&String| !text.is_empty() && !other.is_empty() && (other.contains(text.as_str()) || text.contains(other.as_str()));
+        let crosses = |other: &TextFrame| own.runs_otherwise(*other) && own.shrink(ROOM).meets(other.shrink(ROOM).bounds());
+        *quiet = texts.iter().filter(same).count() >= OFTEN || boxes.iter().any(crosses);
+    }
+    quiet
+}
+
 /// The faint outline of every closed paragraph on `page`, one control with every path.
 fn outline_closed(
     ui: &mut egui::Ui,
@@ -1391,7 +1422,9 @@ fn outline_closed(
     clip: Rect,
 ) {
     let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block);
-    let shown = blocks.iter().zip(boxes).enumerate().filter(|(i, (block, _))| Some(*i) != open && !maybe_artwork(block));
+    let quiet = quiet_marks(blocks, boxes);
+    let is_quiet = |i: usize| quiet.get(i).copied().unwrap_or_default();
+    let shown = blocks.iter().zip(boxes).enumerate().filter(|(i, (block, _))| Some(*i) != open && !maybe_artwork(block) && !is_quiet(*i));
     let paths: Vec<BezPath> = shown.take(MAX_OUTLINES).map(|(_, (_, b))| b.path(&body.view)).collect();
     if !paths.is_empty() {
         let _ = SelectionOutline::faint(tl!("Edit text & images").to_string(), &paths).color(crate::object_ui::accent_ink(ui, 0.9)).show_at(ui, clip);
@@ -2449,6 +2482,7 @@ mod tests {
             by_word: None,
             make_room: false,
             offer: None,
+            alone: true,
         };
         (app, ed)
     }
@@ -2723,6 +2757,7 @@ mod tests {
             by_word: None,
             make_room: false,
             offer: None,
+            alone: true,
         }
     }
 

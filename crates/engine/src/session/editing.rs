@@ -37,13 +37,13 @@ fn prepare_ocr_text_edit(
                     if let Some(set) = scan.as_ref().and_then(|scan| scan.compose(&text)) {
                         return Ok(Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch }));
                     }
-                    let refused = match &scan {
-                        Some(scan) => (!scan.is_plain()).then_some(scan_text::Unread::NoLetter),
-                        None => scan_text::refusal(&scans.lock().unwrap_or_else(|e| e.into_inner()), generation, page, block),
+                    let hides = !scan_cover::may_be_covered(editor, info, page, block);
+                    let refused = match scan {
+                        Some(scan) => (hides || !scan.is_plain()).then_some(scan_text::Unread::NoLetter),
+                        None => scan_text::refusal(&scans.lock().unwrap_or_else(|e| e.into_inner()), generation, page, block)
+                            .or_else(|| hides.then_some(scan_text::Unread::Unclear)),
                     };
-                    let hides = || !scan_cover::may_be_covered(editor, info, page, block);
-                    let reason = if scan.is_some() { scan_text::Unread::NoLetter } else { scan_text::Unread::Unclear };
-                    if let Some(why) = refused.or_else(|| hides().then_some(reason)) {
+                    if let Some(why) = refused {
                         return Err(EditError::Invalid(why.message().into()));
                     }
                 } else if !scan_cover::may_be_covered(editor, info, page, block) {
