@@ -278,6 +278,30 @@ fn a_watermarks_end_leaves_the_letter_beside_it_to_its_row() {
     }
 }
 
+/// The room of a row's last full stop goes on past its ink, and a press there is the row's, also where a watermark runs over it.
+/// Further from the row's ends the watermark has it. The text is unseen, as what is read from a scan: that has no frame to press.
+#[test]
+fn just_past_the_ends_of_a_row_a_press_is_still_the_rows() {
+    let mark = along(35.0, [40.0, 50.0], 28.0, "WATERMARK");
+    let unseen = |a: &str, b: &str| format!("3 Tr\n{a}{b}");
+    // The row ends, or begins, on the watermark.
+    for (x, n, way) in [(60.0, 14, 1.0), (120.0, 0, -1.0)] {
+        let row = along(0.0, [x, 125.0], 10.0, "Words of a row");
+        for mark_first in [true, false] {
+            let mut h = whole_page(page(&if mark_first { unseen(&mark, &row) } else { unseen(&row, &mark) }, 0));
+            let (end, _) = letter(&h, "Words", n);
+            for (away, says) in [(3.5, "Words of a row"), (16.0, "WATERMARK")] {
+                let at = end + Vec2::new(way * away, 0.0);
+                let xf = h.state().views[0].page_xform(0).unwrap();
+                let (x, y) = xf.screen_to_view(at);
+                assert!(with(&h, "WATERMARK").1.frame.contains([f64::from(x), 240.0 - f64::from(y)]), "the watermark is there, too");
+                clicks(&mut h, at, 1);
+                assert_eq!(open(&h).as_deref(), Some(says), "{away} past letter {n}");
+            }
+        }
+    }
+}
+
 /// A drag of its frame takes slanted text where the pointer goes, and one of its side makes its rows as wide.
 #[test]
 fn slanted_text_is_moved_by_its_frame_and_rewrapped_by_its_side() {

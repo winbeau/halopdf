@@ -9,7 +9,7 @@ use halopdf_behavior::kurbo::BezPath;
 use halopdf_engine::{TextBlock, TextLine, TextTurn, Tilted};
 use halopdf_render::{DocInfo, PageInfo};
 
-use super::{ROOM, doc_rect, rect_path};
+use super::{EDGE_REACH, ROOM, doc_rect, rect_path};
 use crate::canvas::PageXform;
 
 /// How text runs on screen: the coordinates of its own are the screen's turned about `about`.
@@ -213,6 +213,11 @@ impl TextFrame {
         self.way() != other.way()
     }
 
+    /// Whether its text is level, or as askew as a scanned page may be.
+    fn is_level_text(self) -> bool {
+        self.way() == 0
+    }
+
     /// Which way it runs, for a press where several texts lie over each other: level text comes first, then text that is turned
     /// a quarter or upside down, and text along a slant, as watermarks run, last.
     fn way(self) -> u8 {
@@ -251,16 +256,20 @@ pub(crate) type PageText<'a> = (&'a [TextBlock], &'a [TextFrame], &'a [TextLine]
 
 /// Which paragraph of `page` a press at `at` is for: one with a row there before one that only has the space between two rows, or
 /// beside a short one, in which a watermark can be seen. Then level text before what runs another way, and of the others the one
-/// whose row is the nearest, a small one before a large one.
+/// whose row is the nearest, a small one before a large one. Just past the end of a level row, where the room of its last full
+/// stop is, a press is the row's before it is a watermark's.
 pub(crate) fn text_at(xf: &PageXform, info: &DocInfo, page: usize, (blocks, frames, lines): PageText<'_>, at: Pos2) -> Option<usize> {
     let over = blocks.iter().zip(frames).enumerate().filter(|(_, (_, frame))| frame.contains(at));
-    let in_row = |block: &TextBlock, frame: &TextFrame| {
+    // The row that `at` is level with. The space between two words of it belongs to it.
+    let row = |block: &TextBlock, frame: &TextFrame| {
         let own = frame.slant.own(at);
         let boxes = block.lines.iter().filter_map(|i| lines.get(*i)).map(|line| xf.line_frame(info, page, line).within(frame.slant));
-        // The space between two words of the row belongs to it.
-        let level = boxes.filter(|line| line.y_range().contains(own.y)).reduce(Rect::union);
-        level.is_some_and(|row| row.expand(ROOM).x_range().contains(own.x))
+        boxes.filter(|line| line.y_range().contains(own.y)).reduce(Rect::union)
     };
+    let within = |block: &TextBlock, frame: &TextFrame, room: fn(Rect) -> f32| {
+        row(block, frame).is_some_and(|row| row.x_range().expand(room(row)).contains(frame.slant.own(at).x))
+    };
+    let in_row = |block: &TextBlock, frame: &TextFrame| within(block, frame, |_| ROOM);
     // How far the middle of the nearest row is, where rows are as high as one another.
     let away = |block: &TextBlock, frame: &TextFrame| {
         let high = frame.rect.height() / block.rows.len().max(1) as f32;
@@ -270,7 +279,10 @@ pub(crate) fn text_at(xf: &PageXform, info: &DocInfo, page: usize, (blocks, fram
     let first = |(i, (block, frame)): (usize, (&TextBlock, &TextFrame))| ((!in_row(block, frame), frame.way()), away(block, frame), i);
     // Of two that are as near, the one drawn last.
     let best = over.map(first).min_by(|(a, near_a, i), (b, near_b, j)| a.cmp(b).then(near_a.total_cmp(near_b)).then(j.cmp(i)));
-    best.map(|(.., i)| i)
+    let best = best.map(|(.., i)| i)?;
+    let beside = |(block, frame): (&TextBlock, &TextFrame)| frame.is_level_text() && within(block, frame, |row| (row.height() / 3.0).min(EDGE_REACH));
+    let watermark = frames.get(best).is_some_and(|frame| frame.is_along_a_slant());
+    watermark.then(|| blocks.iter().zip(frames).position(beside)).flatten().or(Some(best))
 }
 
 impl PageXform {
