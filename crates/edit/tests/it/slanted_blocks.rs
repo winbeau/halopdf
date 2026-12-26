@@ -1,6 +1,7 @@
 //! A paragraph says how it lies: its frame runs along its text, whichever way that runs.
 
 use halopdf_cos::Document;
+use halopdf_edit::text::ocr_words;
 use halopdf_edit::text_blocks;
 use halopdf_testkit::Pdf;
 
@@ -41,4 +42,44 @@ fn a_paragraphs_frame_runs_along_its_text() {
         let around = x0 < rect[0] + 0.01 && y0 < rect[1] + 0.01 && x1 > rect[2] - 0.01 && y1 > rect[3] - 0.01;
         assert!(around, "{degrees}: {:?} in {frame:?}", blocks[0].rect);
     }
+}
+
+/// Recognized words lie as their row does: each has a box of its own along it, in reading order, whichever way it runs.
+#[test]
+fn recognized_words_have_boxes_along_their_row() {
+    let level = words(0.0);
+    for degrees in [15.0, -35.0, 90.0, 180.0, -90.0] {
+        let turned = words(degrees);
+        assert_eq!(turned.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(), ["Along", "the", "slant"], "{degrees}");
+        let first = turned[0].at;
+        for (word, flat) in turned.iter().zip(&level) {
+            let near = |a: f64, b: f64| (a - b).abs() < 0.02;
+            assert!(near(word.at.size[0], flat.at.size[0]) && near(word.at.size[1], flat.at.size[1]), "{degrees}: {word:?} for {flat:?}");
+            assert!(near(word.at.along[1].atan2(word.at.along[0]).to_degrees().rem_euclid(360.0), degrees.rem_euclid(360.0)), "{degrees}: {word:?}");
+            // As far along the row as when it is level, and as far from its top.
+            let (start, wanted) = (first.own(word.at.origin), level[0].at.own(flat.at.origin));
+            assert!(near(start[0], wanted[0]) && near(start[1], wanted[1]), "{degrees}: {start:?} for {wanted:?}");
+            let (own, around) = (word.at.bounds(), word.rect);
+            assert!(own.iter().zip(around).all(|(a, b)| near(*a, b)), "{degrees}: {own:?} in {around:?}");
+        }
+    }
+    assert!(level.iter().all(|w| w.at == halopdf_geom::Tilted::level_up(w.rect)), "a level word's box is its rectangle");
+}
+
+/// The words of an invisible row, each drawn by itself, along a line that climbs by `degrees`.
+fn words(degrees: f64) -> Vec<halopdf_edit::text::OcrWord> {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let word = |(text, x): (&str, f64)| {
+        format!("{cos:.6} {sin:.6} {:.6} {cos:.6} {:.4} {:.4} Tm ({text}) Tj\n", -sin, 300.0 + x * cos, 300.0 + x * sin)
+    };
+    let content = format!("BT 3 Tr /F1 12 Tf\n{}ET", [("Along", 0.0), ("the", 35.0), ("slant", 55.0)].map(word).concat());
+    let bytes = Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 600] >>")
+        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+        .stream("", content.as_bytes())
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build();
+    let doc = Document::open(std::sync::Arc::new(bytes)).unwrap();
+    ocr_words(&doc, 0, 0).unwrap().unwrap().concat()
 }

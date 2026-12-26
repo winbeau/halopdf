@@ -190,7 +190,7 @@ pub(super) fn around(row: &BoxedRow) -> [f64; 4] {
 }
 
 /// The colour of `page` at a point between its pixels, whose middles are at halves.
-fn cubic(page: &impl Pixels, [x, y]: [f64; 2]) -> [f32; 3] {
+pub(super) fn cubic(page: &impl Pixels, [x, y]: [f64; 2]) -> [f32; 3] {
     let (w, h) = page.size();
     let (x, y) = (x - 0.5, y - 0.5);
     let (ix, iy) = (x.floor(), y.floor());

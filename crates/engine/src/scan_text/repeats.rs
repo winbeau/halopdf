@@ -1,0 +1,207 @@
+//! A mark that is all over a page shows in one place what other ink is over in another. Its copies are found by their text;
+//! where exactly each lies beside another is seen from their ink.
+
+use halopdf_geom::Tilted;
+use halopdf_render::PageInfo;
+
+use super::pixels::{length, sub};
+use super::slant::{Pixels, Scan, cubic};
+
+/// The least characters of a text that is looked for again, and the most copies of it that are looked at.
+const LEAST_CHARS: usize = 3;
+const COPIES: usize = 8;
+/// A cell in which the paper is taken to be of one colour (pixels).
+const CELL: usize = 32;
+/// How far a copy may be from where its text says it is (pixels).
+const ASTRAY: i32 = 4;
+/// What the grain of paper may look like it takes.
+const GRAIN: f32 = 0.05;
+/// How far two copies may be apart, as a share of their ink.
+const ALIKE: f32 = 0.5;
+
+/// The marks of a page that are there more than once.
+#[derive(Debug)]
+pub(super) struct Repeats {
+    page: Scan,
+    /// The paper of each cell, and how many there are in a row.
+    paper: Vec<[f32; 3]>,
+    cells: usize,
+    /// Where the rows that say the same and run the same way are (pixels of the page).
+    marks: Vec<Vec<Tilted>>,
+}
+
+/// Rows of a page that say the same as another, by where they are as the page is seen (points); those that are `ours`, or run
+/// another way than `along`.
+pub(super) fn marks(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize, along: [f64; 2]) -> Vec<Vec<Tilted>> {
+    let blocks = halopdf_edit::text_blocks(cos, page).unwrap_or_default();
+    let mut found: Vec<(&str, bool, Vec<Tilted>)> = Vec::new();
+    for (i, b) in blocks.iter().enumerate().filter(|(_, b)| b.invisible && b.rows.len() == 1 && b.editor_text.chars().count() >= LEAST_CHARS) {
+        let at = b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y));
+        let same = |other: &Tilted| (other.along[0] * at.along[1] - other.along[1] * at.along[0]).abs() < 0.01 && other.along[0] * at.along[0] + other.along[1] * at.along[1] > 0.0;
+        match found.iter_mut().find(|(text, _, all)| *text == b.editor_text && all.first().is_some_and(same)) {
+            Some((_, ours, all)) => {
+                *ours |= i == block;
+                all.push(at);
+            }
+            None => found.push((&b.editor_text, i == block, vec![at])),
+        }
+    }
+    let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
+    found.into_iter().filter(|(_, ours, all)| all.len() > 1 && (*ours || all.iter().any(crosses))).map(|(.., all)| all).collect()
+}
+
+impl Repeats {
+    /// `marks`, by where they are on `page`, whose pixels are `scale` to the point.
+    pub(super) fn new(page: Scan, marks: Vec<Vec<Tilted>>, scale: f64) -> Repeats {
+        let cells = page.w.div_ceil(CELL).max(1);
+        let rows = page.h.div_ceil(CELL).max(1);
+        let paper = (0..cells * rows).map(|k| {
+            let (x, y) = (k % cells * CELL, k / cells * CELL);
+            let near = (y.saturating_sub(CELL)..(y + 2 * CELL).min(page.h)).step_by(5);
+            let near = near.flat_map(|y| (x.saturating_sub(CELL)..(x + 2 * CELL).min(page.w)).step_by(5).map(move |x| (x, y)));
+            let mut all: Vec<[u8; 3]> = near.map(|(x, y)| page.px[y * page.w + x]).collect();
+            // Most of what is lightest is bare.
+            all.sort_unstable_by_key(|p| p.iter().map(|v| u32::from(*v)).sum::<u32>());
+            let part = &all[all.len() * 6 / 10..all.len() - all.len() / 20];
+            [0, 1, 2].map(|c: usize| part.iter().map(|p| f32::from(p[c])).sum::<f32>() / part.len().max(1) as f32 / 255.0)
+        });
+        let paper = paper.collect();
+        let marks = marks.into_iter().map(|all| all.into_iter().map(|at| at.mapped(|p| p.map(|v| v * scale))).collect()).collect();
+        Repeats { page, paper, cells, marks }
+    }
+
+    fn holds(&self, [x, y]: [f64; 2]) -> bool {
+        x >= 1.0 && y >= 1.0 && x < self.page.w as f64 - 1.0 && y < self.page.h as f64 - 1.0
+    }
+
+    fn paper(&self, [x, y]: [f64; 2]) -> [f32; 3] {
+        // Between the middles of four cells.
+        let (x, y) = ((x / CELL as f64 - 0.5).max(0.0), (y / CELL as f64 - 0.5).max(0.0));
+        let rows = self.paper.len() / self.cells;
+        let (fx, fy) = (x.fract() as f32, y.fract() as f32);
+        let at = |i: usize, j: usize| self.paper[(y as usize + j).min(rows - 1) * self.cells + (x as usize + i).min(self.cells - 1)];
+        let (a, b, c, d) = (at(0, 0), at(1, 0), at(0, 1), at(1, 1));
+        [0, 1, 2].map(|k: usize| (a[k] * (1.0 - fx) + b[k] * fx) * (1.0 - fy) + (c[k] * (1.0 - fx) + d[k] * fx) * fy)
+    }
+
+    /// What ink takes from the paper at the pixel at `p`.
+    fn taken(&self, p: [f64; 2]) -> [f32; 3] {
+        sub(self.paper(p), self.page.colour(p[1] as usize * self.page.w + p[0] as usize))
+    }
+
+    /// Whether nothing but paper and ink no stronger than `most` is around `p`.
+    fn clear(&self, p: [f64; 2], most: f32) -> bool {
+        const AROUND: [[f64; 2]; 9] =
+            [[0.0, 0.0], [3.0, 0.0], [-3.0, 0.0], [0.0, 3.0], [0.0, -3.0], [2.0, 2.0], [-2.0, 2.0], [2.0, -2.0], [-2.0, -2.0]];
+        AROUND.iter().map(|d| [p[0] + d[0], p[1] + d[1]]).all(|p| self.holds(p) && length(self.taken(p)) < most)
+    }
+
+    /// What the ink of the marks, which takes `light` where it is whole, takes at the points `wanted` of the page, as other
+    /// copies show it. `None` where none does.
+    pub(super) fn seen(&self, wanted: &[[f64; 2]], light: [f32; 3]) -> Vec<Option<[f32; 3]>> {
+        let most = 1.45 * length(light) + 0.05;
+        let mut out = vec![None; wanted.len()];
+        for all in &self.marks {
+            for (own, at) in all.iter().enumerate() {
+                let high = at.size[1];
+                let whole = at.grown(0.3 * high, 0.3 * high);
+                // The mark in pieces: a page that was photographed is a little bent.
+                let long = (2.5 * high).max(24.0);
+                let mut pieces: Vec<(i64, Vec<usize>)> = Vec::new();
+                for (k, p) in wanted.iter().enumerate().filter(|(k, p)| out[*k].is_none() && whole.contains(**p)) {
+                    let piece = (at.own(*p)[0] / long).floor() as i64;
+                    match pieces.iter_mut().find(|(n, _)| *n == piece) {
+                        Some((_, of)) => of.push(k),
+                        None => pieces.push((piece, vec![k])),
+                    }
+                }
+                for (piece, of) in pieces {
+                    let part = [piece as f64 * long - 0.4 * high, -0.25 * high, (piece + 1) as f64 * long + 0.4 * high, 1.25 * high];
+                    let mut others: Vec<&Tilted> = all.iter().enumerate().filter(|(i, _)| *i != own).map(|(_, o)| o).collect();
+                    let off = |o: &Tilted| (o.origin[0] - at.origin[0]).hypot(o.origin[1] - at.origin[1]);
+                    others.sort_by(|a, b| off(a).total_cmp(&off(b)));
+                    let mut copies: Vec<(f32, Tilted)> = others.into_iter().take(COPIES).filter_map(|o| self.beside(at, o, part, most)).collect();
+                    copies.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    for k in of {
+                        let p = at.own(wanted[k]);
+                        let (mut sum, mut weight) = ([0.0f32; 3], 0.0f32);
+                        for (apart, copy) in copies.iter() {
+                            let there = copy.point(p);
+                            if self.clear(there, most) && weight < 60.0 {
+                                let taken = sub(self.paper(there), cubic(&self.page, there));
+                                let trust = 1.0 / (apart * apart).max(0.01);
+                                (0..3).for_each(|c| sum[c] += trust * taken[c]);
+                                weight += trust;
+                            }
+                        }
+                        out[k] = (weight > 0.0).then(|| sum.map(|v| v / weight));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Where the copy `other` of the mark `own` lies so that the ink of their `part` is alike, and how far apart it still is.
+    fn beside(&self, own: &Tilted, other: &Tilted, part: [f64; 4], most: f32) -> Option<(f32, Tilted)> {
+        let step = ((part[3] - part[1]) / 28.0).max(1.0);
+        let (columns, rows) = (((part[2] - part[0]) / step) as usize, ((part[3] - part[1]) / step) as usize);
+        let points = (0..rows).flat_map(|j| (0..columns).map(move |i| [part[0] + (i as f64 + 0.5) * step, part[1] + (j as f64 + 0.5) * step]));
+        // The ink where nothing is over it.
+        let here: Vec<([f64; 2], f32)> = points
+            .filter_map(|p| {
+                let q = own.point(p);
+                self.clear(q, most).then(|| (p, length(self.taken(q))))
+            })
+            .collect();
+        let ink: f32 = here.iter().map(|(_, v)| v).sum();
+        if here.len() < 40 || ink < 0.02 * here.len() as f32 {
+            return None;
+        }
+        let there = Tilted { along: own.along, down: own.down, ..*other };
+        let apart = |[x, y]: [f64; 2]| {
+            let (mut off, mut all, mut count) = (0.0f32, 0.0f32, 0usize);
+            for (p, v) in &here {
+                let q = there.point([p[0] + x, p[1] + y]);
+                if !self.holds(q) {
+                    continue;
+                }
+                let other = length(sub(self.paper(q), between(&self.page, q)));
+                if other < most {
+                    let (v, other) = ((v - GRAIN).max(0.0), (other - GRAIN).max(0.0));
+                    (off, all, count) = (off + (v - other).abs(), all + v.max(other), count + 1);
+                }
+            }
+            if count * 3 < here.len() || all <= 0.0 { f32::MAX } else { off / all }
+        };
+        let mut best = ([0.0; 2], f32::MAX);
+        for x in -ASTRAY..=ASTRAY {
+            for y in -ASTRAY..=ASTRAY {
+                let by = [f64::from(x), f64::from(y)];
+                let off = apart(by);
+                if off < best.1 {
+                    best = (by, off);
+                }
+            }
+        }
+        for step in [0.5, 0.25] {
+            for by in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]] {
+                let next = [best.0[0] + step * by[0], best.0[1] + step * by[1]];
+                let off = apart(next);
+                if off < best.1 {
+                    best = (next, off);
+                }
+            }
+        }
+        (best.1 < ALIKE).then(|| (best.1, Tilted { origin: there.point(best.0), ..there }))
+    }
+}
+
+/// The colour of `page` between its four pixels nearest to a point.
+fn between(page: &Scan, [x, y]: [f64; 2]) -> [f32; 3] {
+    let (x, y) = ((x - 0.5).max(0.0), (y - 0.5).max(0.0));
+    let (fx, fy) = (x.fract() as f32, y.fract() as f32);
+    let at = |i: usize, j: usize| page.colour((y as usize + j).min(page.h - 1) * page.w + (x as usize + i).min(page.w - 1));
+    let (a, b, c, d) = (at(0, 0), at(1, 0), at(0, 1), at(1, 1));
+    [0, 1, 2].map(|k: usize| (a[k] * (1.0 - fx) + b[k] * fx) * (1.0 - fy) + (c[k] * (1.0 - fx) + d[k] * fx) * fy)
+}

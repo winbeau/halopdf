@@ -379,7 +379,13 @@ pub(super) struct Layers<'a> {
     /// What the line's ink takes where it covers all of a pixel, and what one that it lies over does; `None` when there is none.
     strong: [f32; 3],
     light: Option<[f32; 3]>,
+    /// What the lighter ink takes where the darker one is over it, when that is seen elsewhere ([`Layers::look_elsewhere`]).
+    seen: Vec<Option<[f32; 3]>>,
 }
+
+/// Gives what ink that takes so much where it is whole takes from the paper at pixels where other ink is over it, as copies of
+/// the same mark show it.
+pub(super) type Elsewhere<'a> = &'a dyn Fn(&[usize], [f32; 3]) -> Vec<Option<[f32; 3]>>;
 
 /// What is known of a line's ink when its typeface is: what it takes from bare paper at each pixel and where it covers one
 /// whole, and how it goes with the others.
@@ -427,7 +433,22 @@ impl<'a> Layers<'a> {
         let light = strongest(&|k| !inks.own[k] && !inks.over[k]);
         let strong = strongest(&|k| inks.own[k])?;
         let (own, over) = (is(&inks.own), is(&inks.over));
-        Some(Layers { picture, line, near, faint, paper, away, inked, own, over, strong, light })
+        Some(Layers { picture, line, near, faint, paper, away, inked, own, over, strong, light, seen: vec![None; w * h] })
+    }
+
+    /// Look at the other copies of a mark for what the darker ink is over here.
+    pub(super) fn look_elsewhere(&mut self, elsewhere: Elsewhere) {
+        let (w, h) = (self.picture.w, self.picture.h);
+        let high = self.line[3] - self.line[1];
+        let part = grown(self.line, high, 0.45 * high, w, h);
+        let is_over = self.over.contains(&true);
+        let (dark, Some(light)) = (if is_over { &self.over } else { &self.own }, if is_over { Some(self.strong) } else { self.light }) else { return };
+        let strength: Vec<f32> = self.away.iter().map(|c| length(*c)).collect();
+        let under = with_rim(dark, &strength, w, self.faint, 6, (0.12 * high * high) as usize);
+        let wanted: Vec<usize> = (part[1]..part[3]).flat_map(|y| (part[0]..part[2]).map(move |x| y * w + x)).filter(|i| under[*i]).collect();
+        for (i, seen) in wanted.iter().zip(elsewhere(&wanted, light)) {
+            self.seen[*i] = seen;
+        }
     }
 
     /// Take the line's ink off the page. With `drawn`, what is known of its typeface says how much of each pixel is the line's.
@@ -448,14 +469,15 @@ impl<'a> Layers<'a> {
         let hidden = if is_over { with_rim(&self.over, &strength, w, faint, reach, small) } else { vec![false; w * h] };
         let mut left = away.clone();
         if is_over {
-            match &drawn {
-                Some(drawn) => (0..w * h).filter(|i| hidden[*i]).for_each(|i| left[i] = drawn.taken[i]),
-                None => {
-                    left.iter_mut().for_each(|t| *t = gate(*t));
-                    let holes: Vec<usize> = (0..w * h).filter(|i| hidden[*i]).filter(wanted).collect();
-                    go_on(&mut left, w, &hidden, &holes, length(self.strong), (1.1 * high) as usize);
+            left.iter_mut().for_each(|t| *t = gate(*t));
+            let mut blind = hidden.clone();
+            for i in (0..w * h).filter(|i| hidden[*i]) {
+                if let Some(taken) = self.seen[i].or(drawn.as_ref().map(|drawn| drawn.taken[i])) {
+                    (left[i], blind[i]) = (gate(taken), false);
                 }
             }
+            let holes: Vec<usize> = (0..w * h).filter(|i| blind[*i]).filter(wanted).collect();
+            go_on(&mut left, w, &blind, &holes, length(self.strong), (1.1 * high) as usize);
             for i in 0..w * h {
                 if !hidden[i] {
                     left[i] = away[i];
@@ -478,6 +500,10 @@ impl<'a> Layers<'a> {
                 for i in (0..w * h).filter(|i| !hidden[*i]) {
                     let much = length(drawn.taken[i]) / solid;
                     covers[i] = much > 0.01;
+                    if let Some(seen) = self.seen[i].filter(|_| much > 0.12) {
+                        under[i] = gate(seen);
+                        continue;
+                    }
                     blind[i] |= much > COVERS;
                     if covers[i] && !blind[i] {
                         // The more of the pixel the line's ink covers, the less exactly the rest of it is known.
@@ -489,7 +515,12 @@ impl<'a> Layers<'a> {
                 let strong: Vec<f32> = left.iter().map(|t| length(*t)).collect();
                 let mine: Vec<bool> = (0..w * h).map(|i| if hidden[i] { strong[i] > faint } else { self.own[i] }).collect();
                 covers = with_rim(&mine, &strong, w, faint, reach, small);
-                blind.iter_mut().zip(&covers).for_each(|(a, b)| *a |= b);
+                for i in (0..w * h).filter(|i| covers[*i]) {
+                    match self.seen[i] {
+                        Some(seen) => under[i] = gate(seen),
+                        None => blind[i] = true,
+                    }
+                }
             }
             let holes: Vec<usize> = (0..w * h).filter(|i| covers[*i] && blind[*i]).filter(wanted).collect();
             go_on(&mut under, w, &blind, &holes, length(light), (1.1 * high) as usize);
