@@ -38,8 +38,8 @@ mod widths;
 use faces::{Em, Face, Lens, is_cjk, stamp};
 use fit::{Among, CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
 use layers::{Layers, Mix};
-use repeats::Repeats;
 use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, lift};
+use repeats::Repeats;
 use sight::Sight;
 use slant::{Pixels, Scan, Turn};
 use strip::{PlacedRow, Strip};
@@ -449,7 +449,7 @@ const MAX_DRAWN: f64 = 4096.0;
 
 /// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
 /// same place of a page as large, so its pixels are scaled as they will be.
-fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+pub(crate) fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
     let [left, top, right, bottom] = set.rect;
     let at = |v: f64| v * f64::from(scale);
     let [mut x0, mut y0, mut x1, mut y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
@@ -918,12 +918,7 @@ impl ScanText {
 
     /// The rows of a phrase. `slopes`: how wide each row looked at is and how much it falls; one that is askew is the last that
     /// is. Without it they are known to be level.
-    fn rows_of(
-        page: &Picture,
-        boxed: &[BoxedRow],
-        mut slopes: Option<&mut Vec<(f64, f64)>>,
-        around: &Around,
-    ) -> Option<Made> {
+    fn rows_of(page: &Picture, boxed: &[BoxedRow], mut slopes: Option<&mut Vec<(f64, f64)>>, around: &Around) -> Option<Made> {
         let mut own = vec![false; page.px.len()];
         let mut clean = page.clone();
         let mut rows = Vec::with_capacity(boxed.len());

@@ -6,7 +6,7 @@ use super::{
     render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices, write_full,
 };
 use crate::page_damage::{rewritten_in_full, working_file};
-use crate::{EditNotice, MarkKind, print_preview_layers, scan_text};
+use crate::{EditNotice, MarkKind, print_preview_layers, scan_cover, scan_text};
 
 /// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft. Text of a scan that runs
 /// along a slant or turned is changed as the scan shows it or not at all: a cover and level letters would only spoil it.
@@ -36,8 +36,7 @@ fn prepare_ocr_text_edit(
                     if let Some(set) = scan.as_ref().and_then(|scan| scan.compose(&text)) {
                         return Ok(Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch }));
                     }
-                    let level = b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y)).along;
-                    if level[1].abs() > scan_text::MAX_SLOPE * level[0] {
+                    if !scan_cover::may_be_covered(editor, info, page, block) {
                         let kept = scans.lock().unwrap_or_else(|e| e.into_inner());
                         let why = match scan {
                             Some(_) => scan_text::Unread::NoLetter,
@@ -45,6 +44,8 @@ fn prepare_ocr_text_edit(
                         };
                         return Err(EditError::Invalid(why.message().into()));
                     }
+                } else if !scan_cover::may_be_covered(editor, info, page, block) {
+                    return Err(EditError::Invalid(scan_cover::FORMAT_STAYS.into()));
                 }
                 if let Some((paper, ink)) = guard(|| scan_colours::sample(&editor.cos, info, page, &b)).ok().flatten() {
                     style.cover = Some(paper);
@@ -155,6 +156,12 @@ impl Session {
         let Some(edit) = prepare_ocr_text_edit(editor, &doc.info, (&doc.scan_texts, doc.generation), edit)? else {
             return Ok(None);
         };
+        if let Edit::PaintText { place, .. } = &edit
+            && let Some(info) = doc.info.pages.get(place.page)
+            && !guard(|| scan_cover::may_be_covered(editor, info, place.page, place.block)).unwrap_or(false)
+        {
+            return Err(EditError::Invalid(scan_cover::FORMAT_STAYS.into()));
+        }
         // A format the text has already is no change.
         let (changes, notes) = guard(|| format_changes(editor, &edit)).unwrap_or_else(|m| Err(EditError::Invalid(m)))?;
         if !changes {

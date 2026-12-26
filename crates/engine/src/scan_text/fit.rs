@@ -499,15 +499,19 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
                         let Some((face, s, score)) = &best else { break };
                         let (dress, by) = (face.dress(), [by.leans, by.hollow].map(|v| v * share));
                         let step = |way: f64| Dress { leans: dress.leans + way * by[0], hollow: dress.hollow + way * by[1], ..dress };
-                        let within = |d: &Dress| d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004);
-                        let tries: Vec<(Arc<Face>, Setting)> = [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
+                        let within = |d: &Dress| {
+                            d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004)
+                        };
+                        let tries: Vec<(Arc<Face>, Setting)> =
+                            [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
                         let better = spread(&tries, |(face, s)| close(&few, face, *s)).into_iter().min_by(best_first);
                         match better.filter(|(_, _, other)| other > score) {
                             Some(better) => best = Some(better),
                             None => share *= 0.5,
                         }
                     }
-                    let clearly = |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
+                    let clearly =
+                        |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
                     found = best.filter(clearly).or(found);
                 }
                 found?

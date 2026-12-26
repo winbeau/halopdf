@@ -159,9 +159,7 @@ fn a_picture_that_shows_in_places_leaves_the_rest_of_the_page_alone() {
     let (w, h) = (160usize, 128usize);
     let matrix = [80.0, 0.0, 0.0, 64.0, 16.0, 32.0];
     // A band that falls from the top left to the bottom right, `wide` pixels across.
-    let on = |x: usize, y: usize, from: usize, to: usize, wide: f64| {
-        (from..to).contains(&x) && (y as f64 - 0.7 * x as f64 - 6.0).abs() < 0.5 * wide
-    };
+    let on = |x: usize, y: usize, from: usize, to: usize, wide: f64| (from..to).contains(&x) && (y as f64 - 0.7 * x as f64 - 6.0).abs() < 0.5 * wide;
     let band = |from: usize, to: usize, wide: f64, shade: u8| -> Vec<u8> {
         let pixel = |i: usize| {
             let (x, y) = (i % w, i / w);
