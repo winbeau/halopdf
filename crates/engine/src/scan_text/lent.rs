@@ -184,7 +184,7 @@ impl ScanText {
             if chars > CHARS {
                 break;
             }
-            let Some(other) = ScanText::read(cos, info, page, lender) else { continue };
+            let Ok(other) = ScanText::read(cos, info, page, lender) else { continue };
             // Letters are lent as they are, never resized.
             if (other.scale / self.scale - 1.0).abs() > 1e-3 {
                 continue;
