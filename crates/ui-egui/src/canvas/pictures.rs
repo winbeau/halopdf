@@ -135,10 +135,17 @@ pub(crate) struct PagePicture {
     region: Rect,
 }
 
+/// Which pixels of a page a picture of it holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Pixels {
+    scale: f32,
+    tile: Option<Tile>,
+}
+
 impl PagePicture {
-    /// Which pixels of the page it holds: a drawing over it stays right while these are the same.
-    pub(crate) fn pixels(&self) -> (u32, Option<Tile>) {
-        (self.scale.to_bits(), self.tile)
+    /// A drawing over it stays right while these are the same.
+    pub(crate) fn pixels(&self) -> Pixels {
+        Pixels { scale: self.scale, tile: self.tile }
     }
 }
 

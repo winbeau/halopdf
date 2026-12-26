@@ -1177,9 +1177,13 @@ mod waiting_click_tests {
         const READ: &str = "This page is still being read. The text you clicked opens as soon as it is.";
         let says = |h: &App| h.query_all_by_label(READ).next().is_some();
         let mut h = unread_scan();
+        let ctx = h.ctx.clone();
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
         click(&mut h, 0.3, 0.25);
         assert!(!says(&h), "nothing is reading it");
         let mut h = unread_scan();
+        let ctx = h.ctx.clone();
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
         h.state_mut().begin_reading_for_tests();
         click(&mut h, 0.3, 0.75);
         h.run_steps(2);

@@ -241,6 +241,11 @@ impl TextBackground {
         self.scan.letters.measured.or(self.draft).filter(|_| self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))))
     }
 
+    /// Whether the page without the open text is on its way.
+    pub(super) fn is_coming(&self) -> bool {
+        self.shown.is_none() && (self.making.is_busy() || self.renderer.is_some())
+    }
+
     pub fn ready(&self, page: usize, block: usize) -> bool {
         self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))) && self.shown.is_some()
     }

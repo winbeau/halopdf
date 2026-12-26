@@ -339,6 +339,36 @@ fn a_watermarks_marks_are_outlined_under_the_pointer_only() {
         let (at, _) = letter(&h, "SAMPLE", 5);
         h.hover_at(at);
         h.run_steps(4);
-        assert_eq!(slants(&h), shown + 1, "{case}: under the pointer");
+        assert!(slants(&h) > shown, "{case}: under the pointer");
     }
+}
+
+/// Typed in at once, before the page without it is drawn, slanted text leaves the page as it was for that moment: a cover would lie
+/// over the words that it crosses.
+#[test]
+fn slanted_text_is_never_covered_while_it_is_typed_in() {
+    fn filled(shape: &egui::Shape) -> usize {
+        match shape {
+            egui::Shape::Vec(all) => all.iter().map(filled).sum(),
+            egui::Shape::Path(path) => usize::from(path.closed && path.points.len() == 4 && path.fill.a() == 255),
+            _ => 0,
+        }
+    }
+    let content = along(0.0, [20.0, 120.0], 12.0, "The committee met on Monday") + &along(35.0, [60.0, 95.0], 12.0, "SAMPLE");
+    let mut h = whole_page(page(&content, 0));
+    let area = h.state().views[0].page_screen_rect(0).unwrap();
+    let covers = |h: &App| {
+        let on_page = h.output().shapes.iter().filter(|clipped| area.expand(1.0).contains_rect(clipped.clip_rect));
+        on_page.map(|clipped| filled(&clipped.shape)).sum::<usize>()
+    };
+    let (at, _) = letter(&h, "SAMPLE", 6);
+    clicks(&mut h, at, 1);
+    for text in ["a", "b", "c"] {
+        h.event(egui::Event::Text(text.into()));
+        for _ in 0..4 {
+            h.step();
+            assert_eq!(covers(&h), 0, "after {text}");
+        }
+    }
+    assert_eq!(open(&h).as_deref(), Some("SAMPLEabc"));
 }

@@ -646,7 +646,11 @@ impl LineEditor {
 
     /// Finds out from `doc` whether it may be typed over its scan, when it is on one.
     pub(crate) fn on(mut self, doc: &halopdf_engine::Document) -> Self {
-        self.alone = !self.over_scan() || doc.may_be_typed_over(self.page, self.block);
+        self.alone = !self.over_scan()
+            || match (&self.source, doc.info.pages.get(self.page)) {
+                (Some((own, lines)), Some(info)) if self.turn.is_none() => halopdf_engine::hides_only_itself(info, own, lines),
+                _ => doc.may_be_typed_over(self.page, self.block),
+            };
         self
     }
 
@@ -1220,8 +1224,9 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
     }
     session.image_selection = None;
     // Where it is on screen is worked out each frame, as it is shown.
-    let form = doc.paragraph_form(page, block).unwrap_or_default();
-    let mut ed = LineEditor::of((page, block), l, source_lines, doc.level_text(page, block), form).on(doc);
+    let level = doc.level_text(page, block);
+    let form = level.as_ref().and_then(|level| level.form).or_else(|| doc.paragraph_form(page, block)).unwrap_or_default();
+    let mut ed = LineEditor::of((page, block), l, source_lines, level, form).on(doc);
     let TextFrame { rect: b, slant } = paragraph_box(&xf, &doc.info, page, l);
     // Screen pixels per point, from the box's width.
     let scale = (b.width() - 2.0 * ROOM) / (ed.source_rect[2] - ed.source_rect[0]).max(1.0);
@@ -1845,12 +1850,15 @@ fn editor_session(
     let page_clip = xf.rect.intersect(geo.viewport);
     let ctx = ui.ctx().clone();
     let under = under_pointer(&ctx, session, doc, (page, block), &xf);
+    let coming = session.text_background.is_coming();
     let ed = session.line_editor.as_mut()?;
     // A phrase over a scan is redrawn in the scan: nothing goes over the page.
     session.text_background.scan.settle(doc, ed);
     let scan = session.text_background.scan.open(doc, ed);
     // Other text is drawn by the page too, over the page without the paragraph.
     let OpenLetters { placed: letters, drawn, waiting: as_it_was } = session.text_background.scan.letters.open(ed, background_ready);
+    // A cover would lie over what slanted text crosses, if only for a moment: the page stays as it was until it is there without it.
+    let as_it_was = as_it_was || coming && !invisible && !background_ready && !ed.turn.is_none() && ed.has_changes();
     let letters = letters.filter(|_| drawn || as_it_was || !ed.has_changes());
     // Reproject the source box every frame. The page may have been zoomed, scrolled or rotated
     // while the format panel was open.
@@ -1866,7 +1874,7 @@ fn editor_session(
     let room = (own.room_in(xf.rect) - 36.0 * scale).max(ed.rect.width());
     // The layout in the paragraph's source faces, and the cover under the editor until the textless
     // page is ready.
-    let cover = ed.has_changes() && !background_ready && !scan.redraws();
+    let cover = ed.has_changes() && !background_ready && !scan.redraws() && !as_it_was;
     let refused = scan.refused;
     let laid = ParagraphCover::new(doc, ed, scale, room, draft_rect, cover).show_at(ui, page_clip);
     let (faces, width) = (laid.faces, laid.width);
