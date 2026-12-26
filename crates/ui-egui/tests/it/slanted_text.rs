@@ -1,0 +1,240 @@
+//! Text that runs along a slant, up the page or upside down is edited as level text is: a click opens it, the caret and the
+//! selection go along its letters, its frame moves it and its sides set its width. Words that a watermark lies over are still
+//! the words' to click.
+
+use egui::{Key, Modifiers, Pos2, Vec2};
+use halopdf_engine::{BlockStyle, TextBlock};
+use halopdf_testkit::Pdf;
+
+use super::text_format::{App, CMD, clicks, depth, harness_of, key, selected};
+
+const ANGLES: [f64; 5] = [2.0, 15.0, -35.0, 90.0, 180.0];
+const SLANTED: &str = "Along the slant";
+
+/// `text` in letters of `size`, along a line that climbs by `degrees` from (`x`, `y`).
+fn along(degrees: f64, [x, y]: [f64; 2], size: f64, text: &str) -> String {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    format!("BT /F1 {size} Tf {cos:.6} {sin:.6} {:.6} {cos:.6} {x:.4} {y:.4} Tm ({text}) Tj ET\n", -sin)
+}
+
+/// A page of 240 × 240 points that draws `content`, shown turned by `rotate`.
+fn page(content: &str, rotate: u16) -> Vec<u8> {
+    Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 240 240] >>")
+        .obj(format!("<< /Type /Page /Parent 2 0 R /Rotate {rotate} /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"))
+        .stream("", content.as_bytes())
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build()
+}
+
+/// A page with [`SLANTED`] around its middle, climbing by `degrees`, and a level row at its foot.
+fn slanted(degrees: f64, rotate: u16) -> Vec<u8> {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let start = [120.0 - 45.0 * cos, 120.0 - 45.0 * sin];
+    page(&(along(degrees, start, 12.0, SLANTED) + &along(0.0, [20.0, 12.0], 10.0, "Level words")), rotate)
+}
+
+fn blocks(h: &App) -> Vec<TextBlock> {
+    h.state().session.docs()[0].text_blocks(0)
+}
+
+fn with(h: &App, word: &str) -> (usize, TextBlock) {
+    let blocks = blocks(h);
+    let at = blocks.iter().position(|b| b.editor_text.contains(word)).unwrap_or_else(|| panic!("{word}: {blocks:?}"));
+    (at, blocks[at].clone())
+}
+
+fn open(h: &App) -> Option<String> {
+    h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone())
+}
+
+fn caret(h: &App) -> usize {
+    h.state().views[0].session.line_editor.as_ref().and_then(|ed| ed.selection).expect("a caret").caret
+}
+
+/// Where letter `n` of the paragraph that says `word` starts on screen (its end past the last), in the middle of its row, and
+/// the way its text goes there, one long.
+fn letter(h: &App, word: &str, n: usize) -> (Pos2, Vec2) {
+    let (block, own) = with(h, word);
+    let draft = h.state().session.docs()[0].text_draft(0, block, &own.editor_text, &BlockStyle::default()).unwrap();
+    let row = &draft.rows[0];
+    let x = row.cells.get(n).map_or_else(|| row.cells.last().unwrap()[1], |cell| cell[0]);
+    let xf = h.state().views[0].page_xform(0).unwrap();
+    let on_screen = |x: f64| {
+        let [x, y] = draft.frame.point([x, (row.top + row.bottom) / 2.0]);
+        xf.norm_to_screen(x as f32 / xf.pw, y as f32 / xf.ph)
+    };
+    (on_screen(x), (on_screen(x + 10.0) - on_screen(x)).normalized())
+}
+
+fn drag(h: &mut App, from: Pos2, to: Pos2) {
+    for _ in 0..12 {
+        h.step();
+    }
+    h.hover_at(from);
+    h.run_steps(2);
+    h.drag_at(from);
+    h.run_steps(2);
+    for part in 1..=5 {
+        h.hover_at(from + (to - from) * (part as f32 / 5.0));
+        h.run_steps(1);
+    }
+    h.drop_at(to);
+    h.run_steps(5);
+}
+
+/// The angle on screen of the longest side of each closed outline of four corners, in degrees, clockwise from level.
+fn outlines(h: &App) -> Vec<f32> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<f32>) {
+        match shape {
+            egui::Shape::Vec(all) => all.iter().for_each(|shape| walk(shape, out)),
+            egui::Shape::Path(path) if path.closed && path.points.len() == 4 => {
+                let sides = [path.points[1] - path.points[0], path.points[2] - path.points[1]];
+                let long = if sides[0].length() >= sides[1].length() { sides[0] } else { sides[1] };
+                if long.length() > 20.0 {
+                    out.push(long.angle().to_degrees());
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    h.output().shapes.iter().for_each(|clipped| walk(&clipped.shape, &mut out));
+    out
+}
+
+fn typed(h: &mut App, text: &str) {
+    h.event(egui::Event::Text(text.into()));
+    h.run_steps(4);
+}
+
+#[test]
+fn slanted_text_is_clicked_typed_in_and_undone() {
+    for (degrees, rotate) in ANGLES.iter().flat_map(|angle| [(*angle, 0), (*angle, 90)]) {
+        for zoom in ["50", "100", "330"] {
+            let case = format!("{degrees} degrees, page turned {rotate}, {zoom}%");
+            let mut h = harness_of(slanted(degrees, rotate));
+            let ctx = h.ctx.clone();
+            h.state_mut().set_option(&ctx, "zoom", zoom).unwrap();
+            h.run_steps(5);
+            let (at, way) = letter(&h, "slant", 6);
+            clicks(&mut h, at, 1);
+            assert_eq!((open(&h).as_deref(), caret(&h)), (Some(SLANTED), 6), "{case}");
+            // Its frame runs the way its letters do.
+            let turn = way.angle().to_degrees();
+            let along = |found: &f32| ((found - turn + 90.0).rem_euclid(180.0) - 90.0).abs() < 1.0;
+            assert!(outlines(&h).iter().any(along), "{case}: {:?} for {turn}", outlines(&h));
+            typed(&mut h, "side ");
+            assert_eq!((open(&h).as_deref(), caret(&h)), (Some("Along side the slant"), 11), "{case}");
+            key(&mut h, CMD, Key::Enter);
+            let (_, now) = with(&h, "slant");
+            assert_eq!((now.editor_text.as_str(), depth(&h)), ("Along side the slant", 1), "{case}");
+            let climbs = now.frame.along[1].atan2(now.frame.along[0]).to_degrees();
+            assert!((climbs - degrees).rem_euclid(360.0).min((degrees - climbs).rem_euclid(360.0)) < 0.1, "{case}: {climbs}");
+            h.state_mut().undo(&ctx);
+            h.run_steps(3);
+            assert_eq!((with(&h, "slant").1.editor_text.as_str(), depth(&h)), (SLANTED, 0), "{case}: one step takes it back");
+        }
+    }
+}
+
+#[test]
+fn slanted_text_is_selected_with_the_pointer_and_the_keys() {
+    for (degrees, rotate) in ANGLES.iter().flat_map(|angle| [(*angle, 0), (*angle, 90)]) {
+        let case = format!("{degrees} degrees, page turned {rotate}");
+        let mut h = harness_of(slanted(degrees, rotate));
+        let ([from, to], before) = ([6, 9].map(|n| letter(&h, "slant", n).0), blocks(&h));
+        drag(&mut h, from, to);
+        assert_eq!(selected(&h), "the", "{case}: a drag over closed text");
+        let ([from, to], _) = ([15, 10].map(|n| letter(&h, "slant", n).0), ());
+        drag(&mut h, from, to);
+        assert_eq!(selected(&h), "slant", "{case}: and back, in open text");
+        assert_eq!((blocks(&h), depth(&h)), (before, 0), "{case}: nothing moved");
+        let ((a, _), (b, _)) = (letter(&h, "slant", 7), letter(&h, "slant", 8));
+        clicks(&mut h, a + (b - a) / 2.0, 2);
+        assert_eq!(selected(&h), "the", "{case}: two clicks take a word");
+        clicks(&mut h, a, 1);
+        for _ in 0..2 {
+            key(&mut h, Modifiers::SHIFT, Key::ArrowRight);
+        }
+        assert_eq!(selected(&h), "he", "{case}");
+        key(&mut h, Modifiers { alt: true, shift: true, ..Modifiers::NONE }, Key::ArrowRight);
+        assert!(selected(&h).trim_end().ends_with("slant") || selected(&h).trim_end() == "he", "{case}: {:?}", selected(&h));
+        // What is typed goes in the place of what is selected, and keeps to the letters.
+        clicks(&mut h, a, 2);
+        typed(&mut h, "a");
+        assert_eq!(open(&h).as_deref(), Some("Along a slant"), "{case}");
+    }
+}
+
+/// A press in the upright box round slanted text, but beside the text itself, isn't for it.
+#[test]
+fn a_press_beside_slanted_text_is_not_for_it() {
+    let mut h = harness_of(slanted(-35.0, 0));
+    let (from, _) = letter(&h, "slant", 0);
+    let (to, _) = letter(&h, "slant", 15);
+    let corner = Pos2::new(from.x.max(to.x) - 8.0, from.y.min(to.y) + 8.0);
+    clicks(&mut h, corner, 1);
+    assert_eq!(open(&h), None);
+    // Nor is it once the text is open: it is applied, as with a click beside level text.
+    let (at, _) = letter(&h, "slant", 6);
+    clicks(&mut h, at, 1);
+    typed(&mut h, "side ");
+    clicks(&mut h, corner, 1);
+    assert_eq!((open(&h), with(&h, "slant").1.editor_text.as_str()), (None, "Along side the slant"));
+}
+
+/// Where a watermark lies over the words of a page a click is for the words, and the watermark is there to click where it is
+/// alone.
+#[test]
+fn a_watermark_leaves_the_words_under_it_to_be_clicked() {
+    let words = along(0.0, [20.0, 130.0], 10.0, "Words that a watermark lies over") + &along(0.0, [20.0, 110.0], 10.0, "and more of them below it");
+    for [first, then] in [[true, false], [false, true]] {
+        let mark = along(35.0, [40.0, 50.0], 28.0, "WATERMARK");
+        let drawn = [first.then(|| mark.clone()), Some(words.clone()), then.then_some(mark)].into_iter().flatten().collect::<String>();
+        let mut h = harness_of(page(&drawn, 0));
+        assert!(blocks(&h).iter().any(|b| b.editor_text == "WATERMARK"), "{:?}", blocks(&h));
+        // Every letter of the words, also those in the watermark's frame.
+        for (word, n) in [("lies", 2), ("lies", 9), ("lies", 14), ("lies", 20), ("below", 4), ("below", 11), ("below", 17)] {
+            let (at, _) = letter(&h, word, n);
+            clicks(&mut h, at, 1);
+            assert!(open(&h).is_some_and(|text| text.contains(word)), "letter {n} of {word:?}: {:?}", open(&h));
+        }
+        for n in [1, 8] {
+            let (at, _) = letter(&h, "WATERMARK", n);
+            clicks(&mut h, at, 1);
+            assert_eq!(open(&h).as_deref(), Some("WATERMARK"), "letter {n}");
+        }
+        // With the watermark open, the words in its frame are still theirs.
+        let (at, _) = letter(&h, "lies", 14);
+        clicks(&mut h, at, 1);
+        assert!(open(&h).is_some_and(|text| text.contains("lies")), "{:?}", open(&h));
+    }
+}
+
+/// A drag of its frame takes slanted text where the pointer goes, and one of its side makes its rows as wide.
+#[test]
+fn slanted_text_is_moved_by_its_frame_and_rewrapped_by_its_side() {
+    for degrees in ANGLES {
+        let mut h = harness_of(slanted(degrees, 0));
+        let scale = h.state().views[0].page_screen_rect(0).unwrap().width() / 240.0;
+        let ((at, way), was) = (letter(&h, "slant", 5), with(&h, "slant").1.frame);
+        // Above its letters, as they stand.
+        let frame = at + way.rot90() * (was.size[1] as f32 * scale / 2.0 + 5.0);
+        drag(&mut h, frame, frame + egui::vec2(18.0, -12.0));
+        let now = with(&h, "slant").1.frame;
+        let by = [18.0, 12.0].map(|v| f64::from(v / scale));
+        assert!((0..2).all(|i| (now.origin[i] - was.origin[i] - by[i]).abs() < 0.1), "{degrees}: {was:?} went to {now:?}");
+        assert_eq!((open(&h), now.along), (None, was.along), "{degrees}");
+
+        let mut h = harness_of(slanted(degrees, 0));
+        let (end, way) = letter(&h, "slant", 15);
+        let side = end + way * 4.0;
+        drag(&mut h, side, side - way * (30.0 * scale));
+        let (_, now) = with(&h, "slant");
+        assert_eq!(now.rows.len(), 2, "{degrees}: {:?}", now.editor_text);
+        assert!((0..2).all(|i| (now.frame.origin[i] - was.origin[i]).abs() < 0.1), "{degrees}: it starts where it did");
+        assert_eq!(depth(&h), 1, "{degrees}");
+    }
+}

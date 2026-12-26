@@ -44,6 +44,7 @@ pub(crate) struct TextBackground {
 /// A paragraph's draft, laid out as applying it will.
 #[derive(Clone, Copy)]
 pub(super) struct MeasuredDraft {
+    /// Its box in user space, as the page is turned for the paragraph to run level.
     pub(super) rect: Option<[f64; 4]>,
     /// It lies over other text of the page, which the paragraph itself didn't.
     pub(super) over_text: bool,
@@ -57,6 +58,8 @@ struct EditorLook {
     page: usize,
     block: usize,
     galley: Arc<egui::Galley>,
+    /// How far the galley is turned about its start, clockwise in radians.
+    angle: f32,
     /// The lines drawn along its letters, from where the galley is.
     lines: Vec<egui::Shape>,
     at: (f32, f32),
@@ -90,17 +93,17 @@ impl TextBackground {
         self.look = None;
     }
 
-    /// The open paragraph's editor drew `galley` at `pos` this frame, with `lines` along its letters.
+    /// The open paragraph's editor drew `galley` at `pos` this frame, turned by `angle` about it, with `lines` along its letters.
     pub fn remember(
         &mut self,
         xf: &PageXform,
         page: usize,
         block: usize,
-        (galley, lines): (Arc<egui::Galley>, Vec<egui::Shape>),
+        (galley, angle, lines): (Arc<egui::Galley>, f32, Vec<egui::Shape>),
         pos: Pos2,
         color: Color32,
     ) {
-        self.look = Some(EditorLook { page, block, galley, lines, at: xf.screen_to_norm(pos), color, page_width: xf.rect.width(), rot: xf.rot });
+        self.look = Some(EditorLook { page, block, galley, angle, lines, at: xf.screen_to_norm(pos), color, page_width: xf.rect.width(), rot: xf.rot });
     }
 
     /// An edit was applied. When it is the open paragraph's, its last look stays up over the
@@ -266,7 +269,7 @@ impl TextBackground {
         }
         if let Some(look) = settled {
             let at = xf.norm_to_screen(look.at.0, look.at.1);
-            content.painter.galley(at, Arc::clone(&look.galley), look.color);
+            content.painter.add(super::draft::text_shape(at, look.angle, Arc::clone(&look.galley), look.color));
             content.painter.extend(look.lines.iter().cloned().map(|mut line| {
                 line.translate(at.to_vec2());
                 line

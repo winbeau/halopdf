@@ -171,8 +171,9 @@ fn a_slanted_draft_over_other_text_says_so() {
             layout.unwrap().over_text
         };
         let longer = "Along the slant and on";
-        assert!(!says_so(100.0, 0.0, "Along the slants"), "{angle}: it ends before the other");
-        assert!(says_so(100.0, 0.0, longer), "{angle}");
+        // Its middle is on the row, whichever way that runs.
+        assert!(!says_so(100.0, 5.0, "Along the slants"), "{angle}: it ends before the other");
+        assert!(says_so(100.0, 5.0, longer), "{angle}");
         assert!(!says_so(100.0, 60.0, longer), "{angle}: it goes on beside the other");
         assert!(!says_so(30.0, 0.0, longer), "{angle}: it lies over it already");
     }

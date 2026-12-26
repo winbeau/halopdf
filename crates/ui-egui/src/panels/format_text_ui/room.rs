@@ -55,7 +55,7 @@ pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSes
     }
     let Some(page) = all.first().map(|ed| ed.page) else { return };
     let Some(xf) = session.page_xform(page, geo) else { return };
-    let live = all.iter().map(|ed| xf.user_rect(&doc.info, page, ed.place())).fold(egui::Rect::NOTHING, egui::Rect::union);
+    let live = all.iter().map(|ed| ed.frame(&xf, &doc.info).bounds()).fold(egui::Rect::NOTHING, egui::Rect::union);
     if !live.intersects(body.rect) {
         return;
     }
@@ -68,7 +68,7 @@ pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSes
     } else if over_drawing {
         notes.push((Tone::Warn, tl!("This text runs over what is drawn below or beside it.")));
     }
-    let movable = (over_text || over_drawing) && doc.info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0);
+    let movable = (over_text || over_drawing) && all.iter().all(|ed| ed.has_a_below(&doc.info));
     let (card, taken) = editor_notes(ui, live, geo.viewport, &notes, movable.then(|| tl!("Move what is below down")));
     session.wants_room |= taken;
     if framed && pressed_off(ui, body.rect, card) {

@@ -344,7 +344,7 @@ fn open_text_read_since(ui: &egui::Ui, session: &mut PageSession, doc: &halopdf_
     }
     let (false, Some(xf)) = (blocks.is_empty(), session.page_xform(page, geo)) else { return };
     let at = user_to_screen(&xf, &doc.info, page, at[0], at[1]);
-    let clicked = blocks.iter().rfind(|block| super::paragraph_box(&xf, &doc.info, page, block.rect).contains(at));
+    let clicked = super::text_at(&blocks, &super::paragraph_boxes(&xf, &doc.info, page, &blocks), at).and_then(|block| blocks.get(block));
     if let Some(selection) = session.image_selection.as_mut() {
         selection.waiting = None;
     }
