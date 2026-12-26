@@ -97,7 +97,14 @@ pub fn scan_origins(doc: &Document, page: usize) -> Vec<ScanOrigin> {
     lines.unwrap_or_default().iter().take(MOST).filter_map(line).collect()
 }
 
-fn write(doc: &mut Document, page: usize, lines: &[ScanOrigin], date: Option<&str>) -> Result<(), EditError> {
+/// Whether every picture that a change laid over the scan of `page` is of a line in [`scan_origins`]: without them the page is then
+/// as it was scanned. Files changed before these were kept have others.
+pub fn scan_origins_are_whole(doc: &Document, page: usize) -> bool {
+    let own = private(doc, page).is_some_and(|(_, info)| info.contains(OWNER));
+    own || !super::scan_patches::has_scan_patches(doc, page)
+}
+
+fn write(doc: &mut Document, page: usize, lines: Option<&[ScanOrigin]>, date: Option<&str>) -> Result<(), EditError> {
     let Some((obj, mut info)) = private(doc, page) else { return Err(EditError::NoSuchPage(page)) };
     let line = |line: &ScanOrigin| {
         let mut out = Dict::new();
@@ -105,9 +112,7 @@ fn write(doc: &mut Document, page: usize, lines: &[ScanOrigin], date: Option<&st
         out.set(b"Now".to_vec(), written(&line.now));
         Object::Dict(out)
     };
-    if lines.is_empty() {
-        info.remove(OWNER);
-    } else {
+    if let Some(lines) = lines {
         let mut data = Dict::new();
         data.set(LINES.to_vec(), Object::Array(lines.iter().map(line).collect()));
         let mut own = Dict::new();
@@ -116,6 +121,8 @@ fn write(doc: &mut Document, page: usize, lines: &[ScanOrigin], date: Option<&st
             own.set(b"LastModified".to_vec(), Object::String(PdfString::text(date)));
         }
         info.set(OWNER.to_vec(), Object::Dict(own));
+    } else {
+        info.remove(OWNER);
     }
     doc.update_dict(obj, |d| {
         if info.is_empty() {
@@ -130,7 +137,8 @@ fn write(doc: &mut Document, page: usize, lines: &[ScanOrigin], date: Option<&st
     Ok(())
 }
 
-/// Note that the line of `page` whose words were `before` was changed, and now is the paragraph that says `text`.
+/// Note that the line of `page` whose words were `before` was changed, and now is the paragraph that says `text`. Only for a page
+/// whose notes were whole before that change ([`scan_origins_are_whole`]).
 pub fn keep_scan_origin(
     doc: &mut Document,
     page: usize,
@@ -163,10 +171,7 @@ pub fn keep_scan_origin(
             lines.remove(0);
         }
     }
-    if lines.is_empty() && scan_origins(doc, page).is_empty() {
-        return Ok(());
-    }
-    write(doc, page, &lines, date)
+    write(doc, page, Some(&lines), date)
 }
 
 /// Forget what the changed lines of `page` said before.
@@ -174,5 +179,5 @@ pub fn forget_scan_origins(doc: &mut Document, page: usize) -> Result<(), EditEr
     if private(doc, page).is_none_or(|(_, info)| !info.contains(OWNER)) {
         return Ok(());
     }
-    write(doc, page, &[], None)
+    write(doc, page, None, None)
 }

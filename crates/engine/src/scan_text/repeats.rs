@@ -68,7 +68,7 @@ impl<'a> Repeats<'a> {
                 return false;
             }
             let strong = self.page.ink(p);
-            strong < 0.15 || (strong < most && hue(self.page.taken(p), light) > 0.92)
+            strong < 0.15 || (strong < most && hue(self.page.taken_between(p), light) > 0.92)
         })
     }
 

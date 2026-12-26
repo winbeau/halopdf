@@ -8,6 +8,7 @@ use halopdf_geom::Tilted;
 use halopdf_render::PageInfo;
 
 use super::faces::Face;
+use super::prints::Prints;
 use super::pixels::{length, sub};
 use super::slant::{Pixels, Scan};
 
@@ -44,6 +45,8 @@ pub(crate) struct Sight {
     ink: OnceLock<Vec<u8>>,
     /// The typefaces its lines were found to be set in.
     faces: Mutex<Vec<Arc<Face>>>,
+    /// How its phrases are printed, as far as they were read. A change of one leaves the others' as they are.
+    pub(super) prints: Prints,
 }
 
 /// The strength of ink a step of [`Sight::ink`] stands for.
@@ -57,12 +60,26 @@ impl Sight {
             return None;
         }
         let sight = Sight::with(scale, Arc::new(whole(cos, page, scale, size)?), rows(cos, info, page), Vec::new());
-        Some(Sight { origins: halopdf_edit::text::scan_origins(cos, page), ..sight })
+        let origins = halopdf_edit::text::scan_origins(cos, page);
+        if origins.is_empty() && halopdf_edit::text::scan_origins_are_whole(cos, page) {
+            // Nothing on it was changed yet.
+            sight.first.get_or_init(|| Some(sight.picture.clone()));
+        }
+        Some(Sight { origins, ..sight })
     }
 
     pub(super) fn with(scale: f64, picture: Arc<Scan>, rows: Vec<SeenRow>, faces: Vec<Arc<Face>>) -> Sight {
         let (paper, ink, faces) = (OnceLock::new(), OnceLock::new(), Mutex::new(faces));
-        Sight { scale, picture, rows, origins: Vec::new(), first: OnceLock::new(), paper, ink, faces }
+        Sight { scale, picture, rows, origins: Vec::new(), first: OnceLock::new(), paper, ink, faces, prints: Prints::default() }
+    }
+
+    /// The page after something on it changed that leaves its paper as it was and how its phrases are printed.
+    fn like(&self, picture: Arc<Scan>, rows: Vec<SeenRow>) -> Sight {
+        let next = Sight { prints: self.prints.clone(), ..Sight::with(self.scale, picture, rows, self.faces()) };
+        if let Some(paper) = self.paper.get() {
+            next.paper.get_or_init(|| paper.clone());
+        }
+        next
     }
 
     /// The page as it was scanned.
@@ -96,7 +113,7 @@ impl Sight {
             if !theirs.iter().any(|a| own.iter().any(|b| a.overlaps(b))) {
                 continue;
             }
-            let around = Sight::with(self.scale, Arc::new(picture.clone()), self.rows.clone(), self.faces());
+            let around = self.like(Arc::new(picture.clone()), self.rows.clone());
             let set = super::ScanText::again(&super::On { cos, info, page, sight: Some(&around) }, other)?;
             let (corner, size) = super::on_grid(&set.patch, info, self.scale)?;
             let changed = around.patched(corner, size, &set.patch.rgb);
@@ -105,18 +122,15 @@ impl Sight {
             }
         }
         stale.note(|i| picture.px[i] != self.picture.px[i], w);
-        let before = Sight::with(self.scale, Arc::new(picture), self.rows.clone(), self.faces());
+        let before = self.like(Arc::new(picture), self.rows.clone());
         Some((before, stale))
     }
 
     /// The same page with these rows.
     pub(super) fn with_rows(&self, rows: Vec<SeenRow>, origins: Vec<ScanOrigin>) -> Sight {
-        let next = Sight::with(self.scale, self.picture.clone(), rows, self.faces());
+        let next = self.like(self.picture.clone(), rows);
         if let Some(first) = self.first.get() {
             next.first.get_or_init(|| first.clone());
-        }
-        if let Some(paper) = self.paper.get() {
-            next.paper.get_or_init(|| paper.clone());
         }
         if let Some(ink) = self.ink.get() {
             next.ink.get_or_init(|| ink.clone());
@@ -195,6 +209,17 @@ impl Sight {
         sub(self.paper(p), self.picture.colour(p[1] as usize * self.picture.w + p[0] as usize))
     }
 
+    /// The same between the four pixels nearest to `p`.
+    pub(super) fn taken_between(&self, p: [f64; 2]) -> [f32; 3] {
+        let (page, w, h) = (&self.picture, self.picture.w, self.picture.h);
+        let (x, y) = ((p[0] - 0.5).max(0.0), (p[1] - 0.5).max(0.0));
+        let (fx, fy) = (x.fract() as f32, y.fract() as f32);
+        let at = |i: usize, j: usize| page.colour((y as usize + j).min(h - 1) * w + (x as usize + i).min(w - 1));
+        let (a, b, c, d) = (at(0, 0), at(1, 0), at(0, 1), at(1, 1));
+        let there = [0, 1, 2].map(|k: usize| (a[k] * (1.0 - fx) + b[k] * fx) * (1.0 - fy) + (c[k] * (1.0 - fx) + d[k] * fx) * fy);
+        sub(self.paper(p), there)
+    }
+
     fn inks(&self) -> &[u8] {
         self.ink.get_or_init(|| {
             let (w, h) = (self.picture.w, self.picture.h);
@@ -238,13 +263,9 @@ impl Sight {
                 }
             }
         }
-        let next = Sight::with(self.scale, Arc::new(picture), self.rows.clone(), self.faces());
+        let next = self.like(Arc::new(picture), self.rows.clone());
         if let Some(first) = self.first.get() {
             next.first.get_or_init(|| first.clone());
-        }
-        // Changed letters leave the paper as it was.
-        if let Some(paper) = self.paper.get() {
-            next.paper.get_or_init(|| paper.clone());
         }
         next
     }

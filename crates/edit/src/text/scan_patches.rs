@@ -226,6 +226,17 @@ fn overlap(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
+/// Whether a change laid a picture over the scan of `page`.
+pub(super) fn has_scan_patches(doc: &Document, page: usize) -> bool {
+    let Ok(p) = super::lines::page_dict(doc, page) else { return false };
+    let entries = p.dict.get(b"Contents").map(|entry| doc.resolve(entry));
+    let entries: Vec<Object> = match entries.as_deref() {
+        Some(Object::Array(all)) => all.clone(),
+        _ => p.dict.get(b"Contents").cloned().into_iter().collect(),
+    };
+    entries.iter().any(|entry| crate::place::stream_tag(doc, entry).as_deref() == Some(PATCH_TAG))
+}
+
 /// Take the pictures that changes laid over the scan off `page`, so that it shows the scan as it was. Whether there were any.
 pub fn lift_scan_patches(doc: &mut Document, page: usize) -> Result<bool, EditError> {
     let p = super::lines::page_dict(doc, page)?;
