@@ -3,13 +3,13 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use halopdf_edit::text::ScanOrigin;
+use halopdf_edit::text::{OcrWord, ScanOrigin};
 use halopdf_geom::Tilted;
 use halopdf_render::PageInfo;
 
 use super::faces::Face;
-use super::prints::Prints;
 use super::pixels::{length, sub};
+use super::prints::Prints;
 use super::slant::{Pixels, Scan};
 
 /// A cell in which the paper is taken to be of one colour (pixels).
@@ -53,13 +53,17 @@ pub(crate) struct Sight {
 const STEP: f32 = 1.75 / 255.0;
 
 impl Sight {
-    /// Of `page`; `None` when it is too large to be looked at whole, or can't be drawn.
+    /// Of `page`; `None` when it has no recognized text, is too large to be looked at whole, or can't be drawn.
     pub(super) fn of(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, scale: f64) -> Option<Sight> {
         let size = [info.width, info.height].map(|v| (f64::from(v) * scale).round());
         if size[0] * size[1] > MAX_PAGE {
             return None;
         }
-        let sight = Sight::with(scale, Arc::new(whole(cos, page, scale, size)?), rows(cos, info, page), Vec::new());
+        let rows = rows(cos, info, page);
+        if rows.is_empty() {
+            return None;
+        }
+        let sight = Sight::with(scale, Arc::new(whole(cos, page, scale, size)?), rows, Vec::new());
         let origins = halopdf_edit::text::scan_origins(cos, page);
         if origins.is_empty() && halopdf_edit::text::scan_origins_are_whole(cos, page) {
             // Nothing on it was changed yet.
@@ -80,6 +84,29 @@ impl Sight {
             next.paper.get_or_init(|| paper.clone());
         }
         next
+    }
+
+    /// The page with what is known of it from `before`, how it was in another state of the document: a phrase is printed as it was
+    /// where the page is what it was then, or what it was scanned as.
+    pub(super) fn known_from(self, before: &Sight, info: &PageInfo) -> Sight {
+        if self.scale != before.scale || (self.picture.w, self.picture.h) != (before.picture.w, before.picture.h) {
+            return self;
+        }
+        if self.picture.px == before.picture.px {
+            return before.with_rows(self.rows, self.origins);
+        }
+        let first = before.first.get().and_then(Option::as_ref);
+        let same = |rows: &[Vec<OcrWord>]| {
+            let place = |w: &OcrWord| w.at.mapped(|[x, y]| info.user_to_view_f64(x, y).map(|v| v * self.scale));
+            let Some(stale) = Stale::around(&rows.iter().flatten().map(place).collect::<Vec<_>>(), (self.picture.w, self.picture.h)) else {
+                return false;
+            };
+            let [x0, y0, x1, y1] = stale.at;
+            let as_in =
+                |page: &Scan| (y0..y1).all(|y| self.picture.px[y * page.w + x0..y * page.w + x1] == page.px[y * page.w + x0..y * page.w + x1]);
+            as_in(&before.picture) || first.is_some_and(|first| as_in(first))
+        };
+        Sight { prints: before.prints.only(same), faces: Mutex::new(before.faces()), ..self }
     }
 
     /// The page as it was scanned.

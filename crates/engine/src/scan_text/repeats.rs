@@ -171,9 +171,6 @@ impl<'a> Repeats<'a> {
                 }
             }
         }
-        if std::env::var_os("HALOPDF_LAYERS").is_some() {
-            eprintln!("beside {:?} off {:.3} of {} points", best.0, best.1, here.len());
-        }
         (best.1 < ALIKE).then(|| (best.1, Tilted { origin: there.point(best.0), ..there }))
     }
 }

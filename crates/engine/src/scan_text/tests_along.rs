@@ -455,8 +455,20 @@ fn a_line_changed_five_times_is_as_good_as_one_changed_once() {
     let mut crossed = marked([0.72, 0.72, 0.74], Ink::Hides(1.0));
     crossed.truncate(14);
     let cases = [
-        ("level", vec![row("group meeting notes", [150.0, 300.0], 0.0), row("Regional", [150.0, 400.0], 0.0)], 0, ["notes", "minutes", "agenda"], "plans"),
-        ("climbs 35", vec![row("group meeting notes", [150.0, 600.0], -35.0), row("Regional", [600.0, 700.0], 0.0)], 0, ["notes", "minutes", "agenda"], "plans"),
+        (
+            "level",
+            vec![row("group meeting notes", [150.0, 300.0], 0.0), row("Regional", [150.0, 400.0], 0.0)],
+            0,
+            ["notes", "minutes", "agenda"],
+            "plans",
+        ),
+        (
+            "climbs 35",
+            vec![row("group meeting notes", [150.0, 600.0], -35.0), row("Regional", [600.0, 700.0], 0.0)],
+            0,
+            ["notes", "minutes", "agenda"],
+            "plans",
+        ),
         ("under a mark", crossed.clone(), 13, ["选择", "报读", "参加"], "旁听"),
         ("a mark", crossed, 5, ["内部", "外部", "测试"], "会议"),
     ];
@@ -467,7 +479,9 @@ fn a_line_changed_five_times_is_as_good_as_one_changed_once() {
         let wanted = shown(&once, once_id);
         let (mut s, mut id) = opened(&rows, 0.01, 0.0);
         let before = shown(&s, id);
-        for (k, (from, to)) in [(words[0], words[1]), (words[1], words[2]), (words[2], words[0]), (words[0], words[1]), (words[1], last)].into_iter().enumerate() {
+        for (k, (from, to)) in
+            [(words[0], words[1]), (words[1], words[2]), (words[2], words[0]), (words[0], words[1]), (words[1], last)].into_iter().enumerate()
+        {
             retype(&mut s, id, &own, from, to);
             if k == 1 {
                 // Taken back, and done again.
@@ -541,9 +555,10 @@ fn a_mark_the_edge_of_the_page_cuts_stays_where_it_is() {
     assert!(error < 0.2, "{error}");
 }
 
-/// Read ahead, a phrase gives the same as when it is read only once it is opened, and one that is read twice.
+/// How a phrase is printed is kept: read again it gives the very same. Read ahead, when more is known of the rest of the page, it
+/// gives what nobody can tell from that.
 #[test]
-fn a_phrase_read_ahead_is_set_as_one_read_when_it_is_opened() {
+fn a_phrase_read_again_or_ahead_is_set_as_when_it_was_opened_first() {
     let mut rows = marked([0.72, 0.72, 0.74], Ink::Hides(1.0));
     rows.push(row("group meeting notes", [560.0, 130.0], 0.0));
     rows.push(row("Regional", [900.0, 600.0], 90.0));
@@ -556,7 +571,52 @@ fn a_phrase_read_ahead_is_set_as_one_read_when_it_is_opened() {
             let read = s.get(id).unwrap().scan_text_job(0, block).unwrap()(&mut |_| ());
             read.and_then(|read| read.compose(&text.replacen(from, to, 1))).unwrap_or_else(|| panic!("{from}"))
         };
-        let (now, ahead) = (set(&s, id), set(&ahead, id_ahead));
-        assert!(now == ahead, "{from}: {:?} for {:?}", ahead.rect, now.rect);
+        let (first, ahead) = (set(&s, id), set(&ahead, id_ahead));
+        assert!(first.patch.matrix == ahead.patch.matrix && first.chars.len() == ahead.chars.len(), "{from}");
+        let most = first.patch.rgb.iter().zip(ahead.patch.rgb.iter()).map(|(a, b)| a.abs_diff(*b)).max();
+        println!("{from}: {most:?} levels at most between read ahead and when opened");
+        assert!(most.is_some_and(|most| most <= 16), "{from}: {most:?}");
+        // Others are opened until it isn't kept any more.
+        for (index, says) in [(12, "活动"), (14, "上课"), (15, "课程"), (6, "仅供"), (7, "仅供")] {
+            let other = block(&s, id, says, &rows[index]).0;
+            let _ = s.get(id).unwrap().scan_text_job(0, other).unwrap()(&mut |_| ());
+        }
+        assert!(set(&s, id) == first, "{from}: read again");
     }
+}
+
+/// The text around a seal is on an arc, however level the box is that it was recognized in; a level or a leaning row isn't.
+#[test]
+fn a_row_on_an_arc_is_told_from_a_straight_one() {
+    let (w, h) = (400usize, 160usize);
+    let row = |down: &dyn Fn(f64) -> f64| {
+        let mut ink = super::pixels::Field::new(w, h);
+        for k in 0..10 {
+            let x = 30.0 + 36.0 * f64::from(k);
+            let top = 60.0 + down((x - 192.0) / 162.0);
+            for (dx, dy) in (0..24i64).flat_map(|dx| (0..28i64).map(move |dy| (dx, dy))).filter(|(dx, dy)| (dx * 5 + dy * 3 + i64::from(k)) % 7 < 3) {
+                ink.add(x as i64 - 12 + dx, top as i64 + dy, 1.0);
+            }
+        }
+        let word = super::fit::Word { chars: vec!['字'; 10], left: 18.0, right: 366.0, joined: false };
+        super::bent(&super::fit::Line { ink: &ink, words: &[word], top: 60.0, bottom: 88.0 })
+    };
+    assert!(!row(&|_| 0.0));
+    assert!(!row(&|x| 5.0 * x), "a row that falls a little");
+    assert!(row(&|x| 24.0 * x * x), "the lower half of a seal");
+    assert!(row(&|x| -24.0 * x * x), "the upper half");
+}
+
+#[test]
+fn as_many_square_letters_take_the_places_of_the_old_ones() {
+    let chars = |s: &str| s.chars().collect::<Vec<_>>();
+    let cells = |was: &str, new: &str| {
+        let (was, new) = (chars(was), chars(new));
+        super::cells(&was, &new, &super::kept(&was, &new))
+    };
+    assert_eq!(cells("仅供内部使用", "仅供外部使用"), [None, None, Some(2), None, None, None]);
+    assert_eq!(cells("内部使用", "内部参考"), [None, None, Some(2), Some(3)]);
+    assert_eq!(cells("内部使用", "内部参考书"), [None; 5], "one more");
+    assert_eq!(cells("共12页", "共13页"), [None; 4], "digits aren't square");
+    assert_eq!(cells("证书", "文书"), [Some(0), None]);
 }

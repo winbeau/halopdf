@@ -86,11 +86,24 @@ impl Prints {
         known.iter().find(|(own, _)| own == rows).map(|(_, print)| print.clone())
     }
 
+    /// The typeface of a phrase that is `like` another, when one was found that looks like its own.
+    pub fn face_of(&self, like: impl Fn(&[Vec<OcrWord>]) -> bool) -> Option<Arc<Face>> {
+        let known = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let faces = known.iter().filter(|(rows, _)| like(rows)).filter_map(|(_, print)| print.as_ref().ok()?.rows.first()?.fit.as_ref());
+        faces.max_by(|a, b| a.score.total_cmp(&b.score)).filter(|fit| fit.score >= 0.7).map(|fit| fit.face.clone())
+    }
+
+    /// Those of the phrases that `stay`.
+    pub fn only(&self, stay: impl Fn(&[Vec<OcrWord>]) -> bool) -> Prints {
+        let known = self.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        Prints(Arc::new(Mutex::new(known.into_iter().filter(|(rows, _)| stay(rows)).collect())))
+    }
+
     pub fn keep(&self, rows: &[Vec<OcrWord>], print: Result<Arc<Print>, (Unread, bool)>) {
         let mut known = self.0.lock().unwrap_or_else(|e| e.into_inner());
         known.retain(|(own, _)| own != rows);
         if known.len() >= MOST {
-            known.remove(0);
+            drop(known.remove(0));
         }
         known.push((rows.to_vec(), print));
     }

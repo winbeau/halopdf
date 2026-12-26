@@ -139,13 +139,7 @@ fn write(doc: &mut Document, page: usize, lines: Option<&[ScanOrigin]>, date: Op
 
 /// Note that the line of `page` whose words were `before` was changed, and now is the paragraph that says `text`. Only for a page
 /// whose notes were whole before that change ([`scan_origins_are_whole`]).
-pub fn keep_scan_origin(
-    doc: &mut Document,
-    page: usize,
-    before: Vec<Vec<OcrWord>>,
-    text: &str,
-    date: Option<&str>,
-) -> Result<(), EditError> {
+pub fn keep_scan_origin(doc: &mut Document, page: usize, before: Vec<Vec<OcrWord>>, text: &str, date: Option<&str>) -> Result<(), EditError> {
     let mut lines = scan_origins(doc, page);
     let was = match lines.iter().position(|line| line.is(&before)) {
         Some(at) => lines.remove(at).was,
