@@ -214,3 +214,49 @@ fn between(page: &Scan, [x, y]: [f64; 2]) -> [f32; 3] {
     let (a, b, c, d) = (at(0, 0), at(1, 0), at(0, 1), at(1, 1));
     [0, 1, 2].map(|k: usize| (a[k] * (1.0 - fx) + b[k] * fx) * (1.0 - fy) + (c[k] * (1.0 - fx) + d[k] * fx) * fy)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A page with a mark of bars and a ring twice along a slant, the first one with a dark bar over it, and what the mark takes
+    /// from the paper at each point of its own coordinates.
+    #[test]
+    fn a_covered_mark_is_seen_in_its_copy() {
+        let (w, h) = (420usize, 260usize);
+        let (sin, cos) = (-0.5f64).sin_cos();
+        let lies = |origin: [f64; 2]| Tilted { origin, along: [cos, sin], down: [-sin, cos], size: [120.0, 30.0] };
+        // The second is 2.6 pixels from where its text says.
+        let (first, second) = (lies([40.0, 160.0]), lies([240.0, 190.0]));
+        let there = Tilted { origin: second.point([2.0, -1.7]), ..second };
+        let ink = |[x, y]: [f64; 2]| {
+            let soft = |v: f64| v.clamp(0.0, 1.0);
+            let bar = |at: f64| soft(3.0 - (x - at).abs()) * soft(y - 2.0) * soft(28.0 - y);
+            let ring = soft(3.0 - ((x - 85.0).hypot(y - 15.0) - 10.0).abs());
+            0.25 * [bar(10.0), bar(31.0), bar(47.0), bar(112.0), ring].into_iter().fold(0.0, f64::max)
+        };
+        let over = |p: [f64; 2]| (p[0] - 0.6 * p[1] - 35.0).abs() < 7.0;
+        let px = (0..w * h).map(|i| {
+            let p = [(i % w) as f64 + 0.5, (i / w) as f64 + 0.5];
+            let light = 0.95 - ink(first.own(p)) - ink(there.own(p));
+            [((if over(p) { 0.1 } else { light }) * 255.0).round() as u8; 3]
+        });
+        let scan = Scan { w, h, px: px.collect() };
+        let repeats = Repeats::new(scan, vec![vec![first, second]], 1.0);
+        let hidden = |p: &[f64; 2]| over(*p) && first.contains(*p);
+        let wanted: Vec<[f64; 2]> = (0..w * h).map(|i| [(i % w) as f64 + 0.5, (i / w) as f64 + 0.5]).filter(hidden).collect();
+        assert!(wanted.len() > 200);
+        let seen = repeats.seen(&wanted, [0.25; 3]);
+        let (mut off, mut all, mut found) = (0.0, 0.0, 0);
+        for (p, seen) in wanted.iter().zip(&seen) {
+            let Some(seen) = seen else { continue };
+            off += (f64::from(seen[1]) - ink(first.own(*p))).abs();
+            all += ink(first.own(*p));
+            found += 1;
+        }
+        assert_eq!(found, wanted.len(), "all of it is seen in the copy");
+        assert!(off < 0.15 * all, "{off} off of {all}");
+        // One that lies alone says nothing.
+        assert!(Repeats::new(repeats.page, vec![vec![first]], 1.0).seen(&wanted, [0.25; 3]).iter().all(Option::is_none));
+    }
+}

@@ -30,6 +30,31 @@ pub(super) fn way(rows: &[PlacedRow]) -> Option<[f64; 2]> {
     (along.iter().all(|v| v.is_finite()) && !words().any(|at| off(at) || mirrored(at)) && !rows.iter().any(bent)).then_some(along)
 }
 
+/// The words of a phrase whose letters stand upright one under the other, as boxes along the row they make, which runs down:
+/// the text layer has each such column as a level word in a high box. `None` for any other phrase.
+pub(super) fn column(rows: &[PlacedRow]) -> Option<Vec<PlacedRow>> {
+    let mut words: Vec<&(String, Tilted, bool)> = rows.iter().flatten().collect();
+    let high = |at: &Tilted| at.along == [1.0, 0.0] && at.down == [0.0, 1.0] && at.size[1] > 1.5 * at.size[0];
+    let stacked = |(text, at, _): &&(String, Tilted, bool)| {
+        let count = text.chars().count();
+        // A letter by itself is no higher than wide.
+        text.chars().all(super::is_cjk) && if count > 1 { high(at) } else { at.along == [1.0, 0.0] }
+    };
+    if !words.iter().any(|(text, at, _)| text.chars().count() > 1 && high(at)) || !words.iter().all(stacked) {
+        return None;
+    }
+    // One column: several would have to be read from right to left.
+    let wide = words.iter().map(|(_, at, _)| at.size[0]).fold(0.0, f64::max);
+    let middle = |at: &Tilted| at.centre()[0];
+    let (from, to) = words.iter().fold((f64::MAX, f64::MIN), |(a, z), (_, at, _)| (a.min(middle(at)), z.max(middle(at))));
+    if to - from > 0.6 * wide {
+        return None;
+    }
+    words.sort_by(|a, b| a.1.origin[1].total_cmp(&b.1.origin[1]));
+    let turned = |at: &Tilted| Tilted { origin: at.point([at.size[0], 0.0]), along: [0.0, 1.0], down: [-1.0, 0.0], size: [at.size[1], at.size[0]] };
+    Some(vec![words.into_iter().enumerate().map(|(i, (text, at, _))| (text.clone(), turned(at), i > 0)).collect()])
+}
+
 /// `along` as it is taken: all but upright or level, it is exactly so, and the page's own pixels are read, not ones between them.
 pub(super) fn settled(along: [f64; 2]) -> [f64; 2] {
     let [x, y] = along;
@@ -148,6 +173,17 @@ mod tests {
             let outside = end[0] <= 60.0 || end[1] <= 60.0 || end[0] >= 740.0 || end[1] >= 940.0;
             assert!(outside, "{degrees}: ends at {end:?}");
         }
+    }
+
+    #[test]
+    fn a_column_of_upright_letters_is_a_row_that_runs_down() {
+        let level = |text: &str, at: [f64; 4]| (text.to_owned(), Tilted::level(at), false);
+        let rows = column(&[vec![level("从上到下", [100.0, 50.0, 112.0, 98.0])], vec![level("排", [100.0, 99.0, 112.0, 111.0])]]).unwrap();
+        assert_eq!(way(&rows), Some([0.0, 1.0]));
+        let at = rows[0][0].1;
+        assert_eq!((at.size, at.point([0.0, 12.0]), at.point([48.0, 0.0])), ([48.0, 12.0], [100.0, 50.0], [112.0, 98.0]));
+        assert_eq!(column(&[vec![level("水平的", [100.0, 50.0, 136.0, 62.0])]]), None);
+        assert_eq!(column(&[vec![level("tall", [100.0, 50.0, 112.0, 98.0])]]), None, "letters that aren't square lie on their side");
     }
 
     #[test]

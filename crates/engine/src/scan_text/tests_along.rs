@@ -398,3 +398,47 @@ fn slanted_text_that_cannot_be_made_out_is_left_alone_and_says_why() {
     assert_eq!(refused.unwrap_err().to_string(), super::Unread::Unclear.message());
     assert!(shown(&s, id) == before, "the page is as it was");
 }
+
+/// Letters that stand one under the other are changed in their column, which stays one in the text layer.
+#[test]
+fn a_column_of_upright_letters_is_changed_in_place() {
+    let letters = |text: &str| -> Vec<Row> {
+        let mut out = Vec::new();
+        for (k, c) in text.chars().enumerate() {
+            out.push(row(String::leak(c.to_string()), [300.0, 150.0 + 40.0 * k as f64], 0.0));
+            out[k].em = 40.0;
+        }
+        out
+    };
+    let (was, want) = (printed(&letters("从上到下竖排的字"), 0.0), printed(&letters("从上到下直排的字"), 0.0));
+    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, &was).unwrap();
+    let mut s = Session::new();
+    let bytes = s.create_from_images_with_resolution(&[("scan.png".into(), png)], crate::ImageResolution::Dpi(150.0)).unwrap();
+    let id = s.open("scan.pdf", None, bytes, None).unwrap();
+    // As the recognizer has it: a level word in a high box.
+    let column = PlacedWord {
+        text: "从上到下竖排的字".into(),
+        origin: [300.0 * POINT, (SIZE.1 as f64 - 150.0 - 7.2 * 40.0) * POINT],
+        across: [40.0 * POINT, 0.0],
+        up: [0.0, 8.0 * 40.0 * POINT],
+        confidence: None,
+        source: "ppocr".into(),
+    };
+    s.apply(id, Edit::AddOcrText { page: 0, words: vec![column] }).unwrap();
+    let before = shown(&s, id);
+    let change = |s: &mut Session, from: &str, to: &str| {
+        let text = s.get(id).unwrap().text_blocks(0)[0].editor_text.replace(from, to);
+        s.apply(id, Edit::EditTextBlock { page: 0, block: 0, text, style: Default::default() }).unwrap();
+        let blocks = s.get(id).unwrap().text_blocks(0);
+        assert_eq!(blocks.len(), 1);
+        assert!(blocks[0].invisible && blocks[0].rect[3] - blocks[0].rect[1] > 5.0 * (blocks[0].rect[2] - blocks[0].rect[0]), "{blocks:?}");
+        shown(s, id)
+    };
+    let after = change(&mut s, "竖", "直");
+    keep("column", &[&before, &after, &want]);
+    let off = apart(&after, &want) / apart(&before, &want);
+    assert!(off < 0.2, "{off} off");
+    let back = change(&mut s, "直", "竖");
+    let left = apart(&back, &before) / apart(&after, &before);
+    assert!(left < 0.25, "{left} left when it is changed back");
+}

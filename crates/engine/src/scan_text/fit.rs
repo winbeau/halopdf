@@ -376,9 +376,10 @@ fn spread<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Option<R> + Sync) 
 
 /// How letters are made to look otherwise: first tried so, then by so much more or less, and at most so.
 const DRESSES: [(Dress, Dress, Dress); 2] = [
-    (Dress { leans: 0.21, hollow: 0.0 }, Dress { leans: 0.05, hollow: 0.0 }, Dress { leans: 0.45, hollow: 0.0 }),
-    (Dress { leans: 0.0, hollow: 0.02 }, Dress { leans: 0.0, hollow: 0.008 }, Dress { leans: 0.0, hollow: 0.08 }),
+    (Dress { leans: 0.21, ..PLAIN }, Dress { leans: 0.05, ..PLAIN }, Dress { leans: 0.45, ..PLAIN }),
+    (Dress { hollow: 0.02, ..PLAIN }, Dress { hollow: 0.008, ..PLAIN }, Dress { hollow: 0.08, ..PLAIN }),
 ];
+const PLAIN: Dress = Dress { leans: 0.0, hollow: 0.0, stacked: false };
 
 /// The faces a line's is looked for among.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -387,6 +388,8 @@ pub(super) enum Among {
     All,
     /// And these with their letters made to look otherwise, as those of a mark across a page often are.
     Dressed,
+    /// Those there are, with their letters standing one under the other.
+    Stacked,
     /// The one it is thought to be, however close that is.
     This,
 }
@@ -461,12 +464,16 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option
                 spread(&ranked, |(face, s, _)| close(&words(face, all)?.0, face, *s)).into_iter().min_by(best_first)
             };
             let own = |found: &(Arc<Face>, Setting, f64)| standing(found.1, found.2) >= CLOSE;
-            let usual = candidates(&text);
+            let mut usual = candidates(&text);
+            if among == Among::Stacked {
+                usual = usual.iter().map(|face| face.dressed(Dress { stacked: true, ..PLAIN })).collect();
+            }
             let found = search(&usual, true);
             if found.as_ref().is_some_and(own) {
                 found?
             } else {
-                let found = found.into_iter().chain(search(others(), true)).min_by(best_first);
+                let others = if among == Among::Stacked { &[][..] } else { others() };
+                let found = found.into_iter().chain(search(others, true)).min_by(best_first);
                 // One word misread makes every face look wrong, the line's own among them.
                 let without = if found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
                 let found = without.or(found);
@@ -483,7 +490,7 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option
                     while share > 0.1 {
                         let Some((face, s, score)) = &best else { break };
                         let (dress, by) = (face.dress(), [by.leans, by.hollow].map(|v| v * share));
-                        let step = |way: f64| Dress { leans: dress.leans + way * by[0], hollow: dress.hollow + way * by[1] };
+                        let step = |way: f64| Dress { leans: dress.leans + way * by[0], hollow: dress.hollow + way * by[1], ..dress };
                         let within = |d: &Dress| d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004);
                         let tries: Vec<(Arc<Face>, Setting)> = [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
                         let better = spread(&tries, |(face, s)| close(&few, face, *s)).into_iter().min_by(best_first);
