@@ -13,7 +13,7 @@ use rten_tensor::prelude::*;
 use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Tilted, Word};
-use crate::marks::ReadLine;
+use crate::marks::{Char, ReadLine};
 use crate::{directions, stacked};
 
 mod inks;
@@ -681,7 +681,7 @@ fn one_word(a: &Word, b: &Word) -> Word {
 fn follow(row: &mut ReadLine, piece: ReadLine) {
     let (own, next) = (directions::tilted(&row.at), directions::tilted(&piece.at));
     let whole = own.with([next]);
-    let moved = |by: f32, chars: &[(char, f32, [f32; 2])]| chars.iter().map(|(c, sure, at)| (*c, *sure, at.map(|v| v + by))).collect::<Vec<_>>();
+    let moved = |by: f32, chars: &[Char]| chars.iter().map(|(c, sure, at)| (*c, *sure, at.map(|v| v + by))).collect::<Vec<_>>();
     let start = |at: &Tilted| whole.own(at.origin)[0] as f32;
     let chars = [moved(start(&own), &row.chars), moved(start(&next), &piece.chars)].concat();
     let mut words = piece.line.words.into_iter().peekable();

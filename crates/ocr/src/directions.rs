@@ -85,13 +85,13 @@ pub(crate) fn directions(lines: &[RotatedRect]) -> Vec<f32> {
 }
 
 /// How much further than its box `at` says the text of a short line in `image` falls (degrees): the way its ink is gathered in
-/// the fewest rows. A box around a few letters fits their outline rather than their rows.
+/// the fewest rows and columns. A box around a few letters fits their outline rather than their strokes.
 fn gathered(image: &OcrImage, at: &RotatedRect) -> f32 {
     /// The most the box is off, and the steps tried (degrees).
-    const MOST: i32 = 16;
+    const MOST: i32 = 32;
     const STEP: f32 = 0.25;
     let (w, h) = (at.width(), at.height());
-    let step = (w * h / 12000.0).sqrt().max(1.0);
+    let step = (w * h / 60000.0).sqrt().max(1.0);
     let (columns, rows) = ((w / step) as usize, (h / step) as usize);
     let place = |i: usize| (((i % columns) as f32 + 0.5) * step - 0.5 * w, ((i / columns) as f32 + 0.5) * step - 0.5 * h);
     let grey = |i: usize| {
@@ -105,23 +105,29 @@ fn gathered(image: &OcrImage, at: &RotatedRect) -> f32 {
     let Some(paper) = sorted.get(sorted.len() / 2).copied() else { return 0.0 };
     let ink: Vec<(f32, f32, f32)> =
         greys.iter().enumerate().map(|(i, v)| (place(i).0, place(i).1, f32::from(v.abs_diff(paper)))).filter(|(.., much)| *much > 40.0).collect();
-    let rows_of = |degrees: f32| {
+    // How sharply the ink is gathered in rows, and how sharply in columns, when it is turned back by `degrees`.
+    let gathered = |degrees: f32| {
         let (sin, cos) = degrees.to_radians().sin_cos();
-        let mut sums = vec![0.0f32; 2 * rows + 2];
-        for (u, v, much) in &ink {
-            let row = (v * cos - u * sin) / step + rows as f32;
-            let (whole, part) = (row.max(0.0) as usize, row.max(0.0).fract());
-            for (row, share) in [(whole, 1.0 - part), (whole + 1, part)] {
-                if let Some(sum) = sums.get_mut(row) {
-                    *sum += share * much;
+        let room = rows + columns;
+        let sharp = |place: &dyn Fn(f32, f32) -> f32| {
+            let mut sums = vec![0.0f32; 2 * room + 2];
+            for (u, v, much) in &ink {
+                let at = (place(*u, *v) / step + room as f32).max(0.0);
+                for (at, share) in [(at as usize, 1.0 - at.fract()), (at as usize + 1, at.fract())] {
+                    if let Some(sum) = sums.get_mut(at) {
+                        *sum += share * much;
+                    }
                 }
             }
-        }
-        sums.iter().map(|sum| sum * sum).sum::<f32>()
+            sums.iter().map(|sum| sum * sum).sum::<f32>()
+        };
+        [sharp(&|u, v| v * cos - u * sin), sharp(&|u, v| u * cos + v * sin)]
     };
-    let tried = (-MOST..=MOST).map(|k| STEP * k as f32).map(|degrees| (degrees, rows_of(degrees)));
+    let [row, column] = gathered(0.0);
+    let better = |[a, b]: [f32; 2]| 0.5 * (a / row.max(1e-6) + b / column.max(1e-6));
+    let tried = (-MOST..=MOST).map(|k| STEP * k as f32).map(|degrees| (degrees, better(gathered(degrees))));
     let best = tried.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.abs().total_cmp(&a.0.abs())));
-    best.filter(|(degrees, sharp)| degrees.abs() < STEP * MOST as f32 && *sharp > 1.02 * rows_of(0.0)).map_or(0.0, |(degrees, _)| degrees)
+    best.filter(|(degrees, sharp)| degrees.abs() < STEP * MOST as f32 && *sharp > 1.02).map_or(0.0, |(degrees, _)| degrees)
 }
 
 /// Each of `lines` of `image` laid as those like it, and `None` in the place of a level one, which is right as it was found.

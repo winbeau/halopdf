@@ -61,8 +61,9 @@ fn sheet_of(inks: &Layers, at: &RotatedRect) -> Option<usize> {
     (0..counts.len()).max_by_key(|own| counts[*own]).filter(|own| counts[*own] > 0)
 }
 
-/// Whether other ink crosses the line of sheet `own` in `at`: it comes from above or from below the line.
-fn crossed(inks: &Layers, at: &RotatedRect, own: usize) -> bool {
+/// Whether other ink crosses the line of sheet `own` in `at`. With `beyond`, only what comes from above or from below the line
+/// counts.
+fn crossed(inks: &Layers, at: &RotatedRect, own: usize, beyond: bool) -> bool {
     let (w, long, high) = (inks.width, at.width(), at.height());
     let frame = directions::tilted(at);
     // Along the line, in pieces half as long as it is high.
@@ -93,7 +94,7 @@ fn crossed(inks: &Layers, at: &RotatedRect, own: usize) -> bool {
             [0.15, 0.3, 0.45].iter().any(|out| other(u, -out * high) || other(u, (1.0 + out) * high))
         })
     };
-    let crossing: usize = held.iter().enumerate().filter(|(piece, n)| **n > 0 && comes(*piece)).map(|(_, n)| n).sum();
+    let crossing: usize = held.iter().enumerate().filter(|(piece, n)| **n > 0 && (!beyond || comes(*piece))).map(|(_, n)| n).sum();
     // At least one stroke of a letter.
     crossing as f64 >= (0.01 * high * high).max(12.0)
 }
@@ -144,7 +145,7 @@ impl PpOcr {
             let crosses = tangle(&inks.whose, inks.width, own) >= TANGLED;
             let glance = if crosses { self.glance(sheet)? } else { Glance { lines: Vec::new(), slant: None } };
             for (at, laid) in glance.lines.iter().zip(directions::settled(sheet, &glance.lines)) {
-                if slanted || laid.is_none() || !crossed(&inks, at, own) {
+                if slanted || laid.is_none() || !crossed(&inks, at, own, false) {
                     continue;
                 }
                 slanted = self.line(sheet, at, laid, &mut ends)?.is_some_and(|line| line.sure > 70.0 && line.chars.len() > 1);
@@ -214,12 +215,19 @@ impl PpOcr {
         let mut lines = Vec::with_capacity(found.len());
         for (at, laid) in found.iter().zip(directions::settled(image, found)) {
             let Some(line) = self.line(image, at, laid, &mut ends)? else { continue };
-            let own = sheet_of(inks, &line.at).filter(|own| line.chars.len() > 2 && crossed(inks, &line.at, *own));
+            let own = sheet_of(inks, &line.at).filter(|own| line.chars.len() > 2 && crossed(inks, &line.at, *own, true));
             let clearer = own.map(|own| self.line(&inks.images[own], at, laid, &mut ends)).transpose()?.flatten();
-            // Where a stroke stood between two words they may have been read as one.
             let as_good = |again: &ReadLine| {
-                let other = again.line.text() != line.line.text();
-                other && again.sure > line.sure - 0.5 && again.chars.len() >= line.chars.len()
+                let same = again.chars.iter().map(|c| c.0).eq(line.chars.iter().map(|c| c.0));
+                // Where a stroke stood between two words they may have been read as one, and a mark under it not at all.
+                let parted = again.line.words.len().abs_diff(line.line.words.len());
+                let as_sure = again.sure > line.sure - 0.5;
+                match again.chars.len().cmp(&line.chars.len()) {
+                    std::cmp::Ordering::Less => false,
+                    std::cmp::Ordering::Greater => as_sure,
+                    std::cmp::Ordering::Equal if same => as_sure && (1..=2).contains(&parted),
+                    std::cmp::Ordering::Equal => again.sure > line.sure + 0.5,
+                }
             };
             let clearer = clearer.map(closed_up).filter(as_good);
             other |= clearer.is_some();
@@ -249,7 +257,7 @@ impl PpOcr {
         let said = |line: &ReadLine| line.sure * line.chars.len() as f32;
         let ink = |at: &RotatedRect| inks.pixels(at).filter(|i| usize::from(inks.whose[*i]) == own).collect::<Vec<_>>();
         for (at, laid) in boxes.iter().zip(directions::settled(&inks.images[own], boxes)) {
-            if !crossed(inks, at, own) {
+            if !crossed(inks, at, own, true) {
                 continue;
             }
             // Found as well as this, if in pieces.
@@ -507,7 +515,7 @@ mod tests {
         assert_eq!(lines.iter().map(Line::text).collect::<Vec<_>>(), [TEXT[0], TEXT[1], "SAMPLE 2026"]);
         assert!(lies(&lines[2], &mark), "{:?}", lines[2]);
         let [left, top, _, bottom] = lines[0].words[0].rect;
-        assert!((left - 304.0).abs() < 12.0 && (top - 1105.0).abs() < 15.0 && (bottom - 1200.0).abs() < 12.0, "{:?}", lines[0].words[0]);
+        assert!((left - 316.0).abs() < 12.0 && (top - 1105.0).abs() < 12.0 && (bottom - 1200.0).abs() < 12.0, "{:?}", lines[0].words[0]);
     }
 
     /// A red ring over two rows, as a seal's: they are read as without it, and nothing is made of the ring.
