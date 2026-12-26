@@ -300,7 +300,8 @@ impl Sheet {
         Ok(cover)
     }
 
-    fn shape(&self, shape: Shape) -> Cover {
+    /// Where the ink of `shape` is on the sheet.
+    pub fn shape(&self, shape: Shape) -> Cover {
         const SIDES: usize = 180;
         let round = |centre: [f64; 2], radius: f64, k: usize, of: usize| {
             let (sin, cos) = (std::f64::consts::TAU * k as f64 / of as f64).sin_cos();
