@@ -227,7 +227,7 @@ impl Page<'_> {
             self.state.selected = Some(Pick::File(file.path.clone()));
             response.request_focus();
         }
-        if response.double_clicked() {
+        if super::pressed(&response) {
             self.asked.push(Asked::Open(file.path.clone()));
         }
         let actions = selected || ui.rect_contains_pointer(rect);

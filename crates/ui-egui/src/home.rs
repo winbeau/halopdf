@@ -1,5 +1,6 @@
 //! Home: the start page, as Word for Mac's. A rail of icons at the start; New with its thumbnails above; the recent
-//! files, the favourites and the pinned folders below; Cancel and Open (or New) at the foot.
+//! files, the favourites and the pinned folders below. One click starts or opens what it is on. Cancel, at the foot, goes
+//! back to the document that was in front.
 
 use egui::{Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use halopdf_behavior::IconId;
@@ -34,6 +35,17 @@ const RAIL_ITEM: f32 = 56.0;
 /// The height of the row of buttons at the foot.
 const FOOT_HIGH: f32 = 52.0;
 
+/// The part of the page that the rail shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Place {
+    /// New and the lists.
+    #[default]
+    Home,
+    New,
+    /// The lists.
+    Recent,
+}
+
 /// The list under New.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HomeTab {
@@ -64,6 +76,7 @@ pub(crate) enum NoticeAction {
 /// What Home keeps between frames. Only the sort order and whether New is collapsed are saved.
 #[derive(Debug, Default)]
 pub struct HomeState {
+    pub place: Place,
     pub tab: HomeTab,
     /// What has been typed to narrow the lists.
     pub filter: String,
@@ -141,6 +154,12 @@ fn say_selected(ui: &Ui, id: Id, selected: bool) {
     ui.ctx().accesskit_node_builder(id, |node| node.set_selected(selected));
 }
 
+/// Whether `response` was clicked, the second click of a double click aside: that one is still on what the first has started,
+/// for whoever is used to two.
+fn pressed(response: &Response) -> bool {
+    response.clicked() && !response.double_clicked() && !response.triple_clicked()
+}
+
 /// The ring a widget shows while it has the keyboard.
 fn focus_ring(ui: &Ui, response: &Response, rect: Rect, radius: CornerRadius, tokens: &UiTokens) {
     if response.has_focus() {
@@ -175,6 +194,9 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
         ui.ctx().request_repaint();
     }
     // With nothing kept there is no Recent list.
+    if app.recent_limit == 0 && state.place == Place::Recent {
+        state.place = Place::Home;
+    }
     if app.recent_limit == 0 && state.tab == HomeTab::Recent {
         state.tab = if app.pinned.folders.is_empty() { HomeTab::Favourites } else { HomeTab::Folders };
     }
@@ -195,7 +217,9 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let left = rest.left() + (rest.width() - outer) / 2.0;
     // The room at the end is the scroll bar's, which lies over what is under it.
     let wide = (outer - SCROLL_BAR).max(0.0);
-    let foot = Rect::from_min_max(pos2(left, rest.bottom() - FOOT_HIGH), pos2(left + wide, rest.bottom()));
+    // Only with a document to go back to.
+    let high = if app.views.is_empty() { 0.0 } else { FOOT_HIGH };
+    let foot = Rect::from_min_max(pos2(left, rest.bottom() - high), pos2(left + wide, rest.bottom()));
     let body = Rect::from_min_max(pos2(left, rest.top()), pos2(left + outer, foot.top()));
     ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
         ui.set_clip_rect(body.expand2(vec2(pad, 0.0)).intersect(ui.clip_rect()));
@@ -204,8 +228,12 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             ui.spacing_mut().item_spacing = vec2(tokens.space.gap.item, tokens.space.gap.item);
             ui.add_space(tokens.space.gap.section);
             Text::new("HaloPDF").role(halopdf_theme::TypeRole::Heading).show(ui);
-            page.new_section(app, ui);
-            page.lists(app, ui, &files);
+            if page.state.place != Place::Recent {
+                page.new_section(app, ui);
+            }
+            if page.state.place != Place::New {
+                page.lists(app, ui, &files);
+            }
             // A double click on the room the page leaves empty asks for a file, as Open does.
             let rest = ui.available_rect_before_wrap();
             if rest.is_positive() && ui.interact(rest, ui.scope_id().with("home-room"), Sense::CLICK).double_clicked() {
@@ -213,8 +241,10 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             }
         });
     });
-    ui.painter().hline(foot.x_range(), foot.top(), Stroke::new(tokens.stroke.thin, color(tokens.color.line.divider)));
-    page.foot(app, ui, foot, &files);
+    if !app.views.is_empty() {
+        ui.painter().hline(foot.x_range(), foot.top(), Stroke::new(tokens.stroke.thin, color(tokens.color.line.divider)));
+        page.foot(ui, foot);
+    }
 
     let asked = std::mem::take(&mut page.asked);
     let ids = std::mem::take(&mut page.ids);
@@ -291,6 +321,9 @@ impl Page<'_> {
                 typed
             });
             if !typed.is_empty() {
+                if self.state.place == Place::New {
+                    self.state.place = Place::Home;
+                }
                 self.state.filter.push_str(&typed);
                 self.state.focus_filter = true;
             }
@@ -365,11 +398,13 @@ impl Page<'_> {
         let top = |at: usize| {
             Rect::from_min_size(pos2(rail.left() + 4.0, rail.top() + 8.0 + at as f32 * (RAIL_ITEM + 4.0)), vec2(rail.width() - 8.0, RAIL_ITEM))
         };
-        if self.rail_item(ui, top(0), "home", tl!("Home"), "fluent-home-24", true) {
+        let place = self.state.place;
+        if self.rail_item(ui, top(0), "home", tl!("Home"), "fluent-home-24", place == Place::Home) {
+            self.state.place = Place::Home;
             self.state.filter.clear();
         }
-        if self.rail_item(ui, top(1), "new", tl!("New"), "fluent-document-add-24", false) {
-            self.state.new_collapsed = false;
+        if self.rail_item(ui, top(1), "new", tl!("New"), "fluent-document-add-24", place == Place::New) {
+            self.state.place = Place::New;
             let card = match self.state.selected {
                 Some(Pick::New(card)) => card,
                 _ => NewCard::Blank,
@@ -379,7 +414,8 @@ impl Page<'_> {
         }
         let mut at = 2;
         if app.recent_limit > 0 {
-            if self.rail_item(ui, top(at), "recent", tl!("Recent"), "fluent-clock-24", false) {
+            if self.rail_item(ui, top(at), "recent", tl!("Recent"), "fluent-clock-24", place == Place::Recent) {
+                self.state.place = Place::Recent;
                 self.state.tab = HomeTab::Recent;
                 self.state.filter.clear();
                 if !matches!(self.state.selected, Some(Pick::File(_))) {
@@ -430,28 +466,11 @@ impl Page<'_> {
         response.clicked()
     }
 
-    /// Cancel, back to the file that was in front, and Open or New for what is selected.
-    fn foot(&mut self, app: &HaloPdfApp, ui: &mut Ui, foot: Rect, files: &[list_ui::Row]) {
-        let new = matches!(self.state.selected, Some(Pick::New(_)));
-        let file = match &self.state.selected {
-            Some(Pick::File(path)) if files.iter().any(|row| row.path == *path) => Some(path.clone()),
-            _ => None,
-        };
-        let label = if new { tl!("New") } else { tl!("Open") };
-        let enabled = new || file.is_some();
-        let back = !app.views.is_empty();
-        // From the end of the row: the default button, then Cancel before it.
+    /// Cancel, back to the file that was in front.
+    fn foot(&mut self, ui: &mut Ui, foot: Rect) {
         let builder = UiBuilder::new().max_rect(foot).layout(egui::Layout::right_to_left(egui::Align::Center));
         ui.scope_builder(builder, |ui| {
-            let button = Button::new(label.to_owned()).id_salt("home-go").variant(halopdf_theme::variant::Variant::PRIMARY).enabled(enabled);
-            if button.show(ui).clicked() {
-                match (&self.state.selected, file) {
-                    (Some(Pick::New(card)), _) => self.asked.push(Asked::Run(*card)),
-                    (_, Some(path)) => self.asked.push(Asked::Open(path)),
-                    _ => {}
-                }
-            }
-            if back && Button::new(tl!("Cancel").to_owned()).id_salt("home-cancel").show(ui).clicked() {
+            if Button::new(tl!("Cancel").to_owned()).id_salt("home-cancel").show(ui).clicked() {
                 self.asked.push(Asked::Cancel);
             }
         });
@@ -536,6 +555,7 @@ impl HaloPdfApp {
 
     /// Notes the tab that shows, which Home's Cancel goes back to, and forgets what was typed on Home.
     pub(crate) fn left_home(&mut self, index: usize) {
+        self.home.place = Place::Home;
         self.home.back = self.views.get(index).map(|view| view.view_key());
         self.home.filter.clear();
         self.home.selected = None;

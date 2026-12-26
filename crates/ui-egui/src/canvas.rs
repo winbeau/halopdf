@@ -2067,7 +2067,8 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         forward: !press.mods.shift && button != Some(PointerButton::Secondary),
         clicks: start.map_or(1, |start| start.clicks),
     });
-    let delay = ui.ctx().options(|o| o.input_options.max_double_click_delay);
+    // No longer than this, however slow a double click may be: the page is to turn at once.
+    let delay = ui.ctx().options(|o| o.input_options.max_double_click_delay).min(0.3);
     // A click on a part (a link, a field, a note) is the part's (*Adobe Acrobat Help*, 2019, p. 65: the pointer stays
     // active "so that you can click links and open notes").
     let cancels = body_out.link.is_some() || has_selection || (click.is_some() && body_out.over_part);

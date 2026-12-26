@@ -110,7 +110,7 @@ use dialogs::rename_ui;
 use dialogs::standards_ui;
 use dialogs::word_count_ui;
 pub use home::recent::{RecentSort, when_text};
-pub use home::{HomeState, HomeTab, NewCard, Pick, folders_ui};
+pub use home::{HomeState, HomeTab, NewCard, Pick, Place, folders_ui};
 use menus::tab_context;
 use panels::all_tools_ui;
 use panels::comments_panel;
