@@ -121,9 +121,6 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
             }
         }
     }
-    if std::env::var_os("HALO_LAYERS").is_some() {
-        eprintln!("DEV faint {faint} core {} depth {depth} hues {hues:?} inks {inks:?} index {index:?}", core.len());
-    }
     if inks.len() < 2 {
         return None;
     }
@@ -134,9 +131,6 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
     thin_strokes(&mut whose, &much, &inks, w);
     edges(&mut whose, &much, &inks, w);
     let touching = touching(&whose, &core, w, inks.len());
-    if std::env::var_os("HALO_LAYERS").is_some() {
-        eprintln!("DEV touching {touching:?} tangled {}", tangled(&whose, &core, &pieces, inks.len()));
-    }
     if !tangled(&whose, &core, &pieces, inks.len()) {
         return None;
     }
@@ -647,5 +641,64 @@ fn fill(much: &mut [u8], hidden: &[bool], w: usize) {
         let two = |table: &[u32], a: usize, b: usize| table[a].wrapping_add(table[b]);
         let within = |table: &[u32]| two(table, y1 * stride + x1, y0 * stride + x0).wrapping_sub(two(table, y0 * stride + x1, y1 * stride + x0));
         much[i] = within(&sums).checked_div(within(&counts)).unwrap_or(0).min(255) as u8;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_page::Page;
+
+    const BLACK: [u8; 3] = [20, 20, 24];
+
+    fn text() -> Page {
+        let mut page = Page::new(700, 300);
+        for y in [80.0, 150.0, 220.0] {
+            page.set("Rows of plain text", [60.0, y], 0.0, 40.0, BLACK, 1.0);
+        }
+        page
+    }
+
+    /// The ink of `image` in the box from the first corner to the second, on average (0–255).
+    fn ink(image: &OcrImage, [x0, y0]: [i64; 2], [x1, y1]: [i64; 2]) -> f64 {
+        let all = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).map(|(x, y)| 255.0 - f64::from(image.gray(x, y).unwrap()));
+        all.sum::<f64>() / ((x1 - x0) * (y1 - y0)) as f64
+    }
+
+    /// The text without the bar across it, and the bar without the text, whole where that hid it; the bar grey or in colour.
+    #[test]
+    fn each_ink_has_a_sheet_of_its_own() {
+        for (colour, light) in [([150, 150, 154], true), ([220, 60, 60], false)] {
+            let mut page = text();
+            page.set("—————", [120.0, 280.0], -30.0, 120.0, colour, 1.0);
+            let inks = layers(&page.image()).unwrap_or_else(|| panic!("{colour:?}: no layers"));
+            assert_eq!((inks.images.len(), &inks.light[..]), (2, &[false, light][..]), "{colour:?}");
+            let alone = text().image();
+            let [rows, bar] = [&inks.images[0], &inks.images[1]];
+            let (own, wanted) = (ink(rows, [60, 40], [420, 230]), ink(&alone, [60, 40], [420, 230]));
+            assert!((own - wanted).abs() < 0.15 * wanted, "{colour:?}: the text's ink {own:.1}, alone {wanted:.1}");
+            // To the right of the rows there is only the bar.
+            assert!(ink(rows, [480, 0], [690, 40]) < 1.0 && ink(bar, [60, 40], [110, 120]) < 1.0, "{colour:?}");
+            assert!(ink(bar, [60, 0], [690, 300]) > 5.0, "{colour:?}");
+        }
+    }
+
+    #[test]
+    fn one_ink_or_a_panel_under_the_text_is_no_layers() {
+        assert!(layers(&text().image()).is_none(), "one ink");
+        let mut page = Page::new(700, 300);
+        page.set("—————", [-60.0, 470.0], 0.0, 900.0, [190, 200, 240], 1.0);
+        page.set("Rows of plain text", [60.0, 150.0], 0.0, 40.0, BLACK, 1.0);
+        assert!(layers(&page.image()).is_none(), "on a panel");
+        assert!(layers(&OcrImage::new(300, 200, vec![255; 300 * 200 * 4]).unwrap()).is_none(), "nothing");
+    }
+
+    #[test]
+    fn ink_that_hangs_together_is_one_piece() {
+        let n = 0u8;
+        let page = [n, 9, 9, n, n, 9, n, n, n, 9, 9, 9, 9, n, n, 9, n, n, n, n];
+        let pieces = Pieces::of(&page, 5, 5);
+        assert_eq!(pieces.boxes.len(), 2, "{:?}", pieces.boxes);
+        assert!([2, 5, 10, 12, 15].iter().all(|i| pieces.of[*i] == pieces.of[1]) && pieces.of[9] != pieces.of[1]);
     }
 }
